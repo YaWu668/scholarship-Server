@@ -17,6 +17,7 @@
       <module fileurl="file://$PROJECT_DIR$/cms-gateway/cms-gateway.iml" filepath="$PROJECT_DIR$/cms-gateway/cms-gateway.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/cms-master.iml" filepath="$PROJECT_DIR$/.idea/cms-master.iml" />
       <module fileurl="file://$PROJECT_DIR$/cms-models/cms-models.iml" filepath="$PROJECT_DIR$/cms-models/cms-models.iml" />
+      <module fileurl="file://$PROJECT_DIR$/cms-models/cms-models-exam/cms-models-exam.iml" filepath="$PROJECT_DIR$/cms-models/cms-models-exam/cms-models-exam.iml" />
       <module fileurl="file://$PROJECT_DIR$/cms-models/cms-models-file/cms-models-file.iml" filepath="$PROJECT_DIR$/cms-models/cms-models-file/cms-models-file.iml" />
       <module fileurl="file://$PROJECT_DIR$/cms-models/cms-models-system/cms-models-system.iml" filepath="$PROJECT_DIR$/cms-models/cms-models-system/cms-models-system.iml" />
       <module fileurl="file://$PROJECT_DIR$/cms-parent/cms-parent.iml" filepath="$PROJECT_DIR$/cms-parent/cms-parent.iml" />

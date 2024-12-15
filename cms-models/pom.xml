@@ -22,6 +22,7 @@
     <modules>
         <module>cms-models-system</module>
         <module>cms-models-file</module>
+        <module>cms-models-exam</module>
     </modules>
 
 </project>

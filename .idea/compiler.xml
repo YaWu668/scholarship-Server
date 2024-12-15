@@ -17,6 +17,7 @@
         <module name="cms-common-swagger" />
         <module name="cms-auth" />
         <module name="cms-common-redis" />
+        <module name="cms-models-exam" />
         <module name="cms-common-log" />
         <module name="cms-common-config" />
         <module name="cms-models-system" />
@@ -38,6 +39,7 @@
       <module name="cms-common-swagger" target="1.8" />
       <module name="cms-gateway" target="1.8" />
       <module name="cms-models" target="1.8" />
+      <module name="cms-models-exam" target="1.8" />
       <module name="cms-models-file" target="1.8" />
       <module name="cms-models-system" target="1.8" />
       <module name="cms-parent" target="1.8" />

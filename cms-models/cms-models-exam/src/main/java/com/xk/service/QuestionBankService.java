@@ -1,0 +1,25 @@
+package com.xk.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.xk.entity.QuestionBank;
+
+import java.util.List;
+
+
+/**
+ * 题库表(QuestionBank)表服务接口
+ *
+ * @author YaWu
+ * @since 2024-12-14 23:58:07
+ */
+public interface QuestionBankService extends IService<QuestionBank> {
+    /**
+     * 根据题目类型和数量随机获取题目
+     *
+     * @param questionType 题目类型 (1: 单选题, 2: 多选题, 3: 判断题)
+     * @param limit 获取题目数量
+     * @return 随机题目列表
+     */
+   List<QuestionBank> getRandomQuestions(Long questionType, Long limit);
+}
+

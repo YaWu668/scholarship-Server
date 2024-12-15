@@ -1,0 +1,41 @@
+package com.xk.entity;
+
+import java.util.Date;
+
+import java.io.Serializable;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+/**
+ * 答题卡表(AnswerSheet)表实体类
+ *
+ * @author YaWu
+ * @since 2024-12-15 00:00:18
+ */
+@SuppressWarnings("serial")
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@TableName("t_answer_sheet")
+@lombok.experimental.Accessors(chain = true)
+public class AnswerSheet  {
+    //答题卡id
+    @TableId
+    private Long answerSheetId;
+    //学生的答案, -1表示没有答题
+    private Long studentAnswer;
+    //题库正确答案, 有时候题目答案会变, 记录当前标注答案  正确答案 示例, 0表示A , 1表示B , 2表示C ,  3表示D, 判断题,  0表示对, 1表示错
+    private Long correct;
+    //题目内容
+    private String textContext;
+    //题目选修, 使用数组存储 ["A.选项1", "B.选项2","C.选项3", "D.选项4"]
+    private String arrOptions;
+    //创建时间
+    private Date createTime;
+    //创建人的用户id
+    private Long createBy;
+    //更新时间有数据修改会自动更新
+    private Date updateTime;
+}
