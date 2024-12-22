@@ -672,14 +672,14 @@
                     <option name="comment" value="班级的名称, 例如:21612002" />
                     <option name="custom" value="false" />
                     <option name="ext" value="{}" />
-                    <option name="name" value="name" />
+                    <option name="name" value="collegeName" />
                     <option name="type" value="java.lang.String" />
                   </ColumnInfoDTO>
                   <ColumnInfoDTO>
-                    <option name="comment" value="字典值" />
+                    <option name="comment" value="学院的值(字典值)" />
                     <option name="custom" value="false" />
                     <option name="ext" value="{}" />
-                    <option name="name" value="college" />
+                    <option name="name" value="collegeVlaue" />
                     <option name="type" value="java.lang.Long" />
                   </ColumnInfoDTO>
                   <ColumnInfoDTO>
