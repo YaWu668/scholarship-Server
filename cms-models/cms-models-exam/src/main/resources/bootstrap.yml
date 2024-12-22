@@ -17,7 +17,7 @@ spring:
 #      server-addr: 192.168.137.220:8848
       #  服务发现中心
       discovery:
-        namespace: quA
+        namespace: qub
         group: cms-project
         username: stuentDev
         password: QuJi@21612002.

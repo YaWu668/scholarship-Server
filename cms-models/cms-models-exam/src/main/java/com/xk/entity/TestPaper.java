@@ -33,6 +33,10 @@ public class TestPaper  {
     private Long yearTypeId;
     //学生的id
     private Long userId;
+    //考试的生的名字,冗余字段
+    private String nickName;
+    //用户账号, (学生就学号, 老师就是工号),冗余字段
+    private String userName;
     //答题卡的id 示例:[111, 222, 33]
     private String answerSheetIds;
     //学生的考试分数,没有数据说明没有提交, 定时任务来刷新

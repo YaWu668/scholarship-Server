@@ -54,6 +54,11 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      */
     private final AnswerSheetService answerSheetService;
 
+    /**
+     *用户的服务
+     */
+    private final UserService userService;
+
 
     @Override
     @Transactional
@@ -65,7 +70,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         //3.判断当前年度id是否已经考试过
         if (!checkUserYearListIdExamTime(yearId)) {
             YearType byId = yearTypeService.getById(yearId);
-            throw new ServiceException("当前年度:" + byId.getYearTypeName() + "已经考试过,请选择其他年度考试");
+            throw new ServiceException("当前年度:" + byId.getYearTypeName() + "已经考试过,请选择其他年度考试",400);
         }
         //4.根据配置信息,生成试卷,并且返回试卷信息
         return generateTestPaper(yearId);
@@ -116,9 +121,12 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         // 7.把答题卡的id转为josn格式:{ "singleChoice":[1, 2, 3], "multipleChoice":[22, 33], "ifQuestions":[333, 444]}
         String answerSheetIdsJson = getAnswerSheetIdsJson(singleChoiceIds, multipleChoiceIds, ifQuestionIds);
         //8.生成试卷
-         TestPaper testPaper = new TestPaper()
+        User user = userService.getById(SecurityUtils.getUserId());
+        TestPaper testPaper = new TestPaper()
                 .setYearTypeId(yearId)//年度类型id
                 .setUserId(SecurityUtils.getUserId())//用户id
+                .setNickName(user.getNickName())//考生名字
+                .setUserName(user.getUserName())//学号或者工号
                 .setAnswerSheetIds(answerSheetIdsJson)//答题卡id
                 .setTypeNums(typeNumsJson)//题型出题数量
                 .setSettingTotalPoints(examNacosConfig.getTotalPoints())//总分
@@ -279,7 +287,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         //2.根据用户的年度id
         List<YearType> typeList = yearTypeService.listByIds(userYearTypeId);
         if(typeList.isEmpty()){
-            throw new ServiceException("当前用户没有资格进行考试");
+            throw new ServiceException("当前用户没有资格进行考试",400);
         }
         //3.判断当前时间是否在考试时间内
         int count = 0;
@@ -292,7 +300,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             }
         }
         if(count == 0){
-            throw new ServiceException("当前时间不在考试时间内");
+            throw new ServiceException("当前时间不在考试时间内",400);
         }
         return yearsId;
     }
