@@ -1,5 +1,6 @@
 package com.xk.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
@@ -24,8 +25,8 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
         if(questionType == null){
             throw  new ServiceException("questionType不能为空",500);
         }
-        QueryWrapper<QuestionBank> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("question_type", questionType)
+        LambdaQueryWrapper<QuestionBank> queryWrapper= new LambdaQueryWrapper<QuestionBank>()
+                .eq(QuestionBank::getQuestionType, questionType)
                 .last("ORDER BY RAND() LIMIT " + limit); // 随机排序并限制数量
         List<QuestionBank> list = this.list(queryWrapper);
         if(list == null || list.size() == 0){// 当前题库类型没有题目

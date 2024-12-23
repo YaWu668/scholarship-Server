@@ -41,7 +41,7 @@ public class YearType  {
     //更新时间有数据修改会自动更新
     private Date updateTime;
     //删除标志（0代表存在 1代表删除）
-    @TableLogic(value = "0", delval = "1")
+//    @TableLogic(value = "0", delval = "1")
     private String delFlag;
 
 

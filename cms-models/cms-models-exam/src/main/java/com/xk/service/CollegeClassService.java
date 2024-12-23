@@ -1,6 +1,11 @@
 package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.cms.common.core.web.domain.Response;
+import com.xk.domain.dto.CollegeClassDto;
+import com.xk.domain.dto.CreateClassDto;
+import com.xk.domain.dto.PageDTO;
+import com.xk.domain.vo.CollegeClassVo;
 import com.xk.entity.CollegeClass;
 
 
@@ -12,5 +17,8 @@ import com.xk.entity.CollegeClass;
  */
 public interface CollegeClassService extends IService<CollegeClass> {
 
+    Response createClass(CreateClassDto createClassDto);
+
+    PageDTO<CollegeClassVo> exportClass(CollegeClassDto collegeClassDto);
 }
 

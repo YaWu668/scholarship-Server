@@ -9,7 +9,7 @@ import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.security.utils.SecurityUtils;
 import com.xk.config.ExamNacosConfig;
-import com.xk.domain.dto.TestPaperingDto;
+import com.xk.domain.vo.TestPaperingVo;
 import com.xk.domain.dto.Topic;
 import com.xk.entity.*;
 import com.xk.mapper.TestPaperMapper;
@@ -62,7 +62,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
 
     @Override
     @Transactional
-    public Response<TestPaperingDto> startTheExamination() {
+    public Response<TestPaperingVo> startTheExamination() {
         // 1.获取用户的考试资格的年度id
         List<Long> userYearTypeId = getUserYearTypeId(); //为null和元素为0则抛出异常
         //2.根据用户当前的年度id,当前时间在合法考试时间
@@ -98,17 +98,17 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      * 根据配置信息,生成试卷,并且返回试卷信息
      * @return 试卷信息
      */
-    private Response<TestPaperingDto> generateTestPaper(Long yearId) {
+    private Response<TestPaperingVo> generateTestPaper(Long yearId) {
          //1.获取从题库中获取单选题,并且写入答题卡的,并且转换答题卡的id
-         List<AnswerSheet> singleChoice = saveSingleChoiceReturn(1L);
+         List<AnswerSheet> singleChoice = saveSingleChoiceReturn(1L);//写入答题卡的,返回答题卡bean
         List<Long> singleChoiceIds =  AnswerSheetToList(singleChoice);
 
         //2.获取从题库中获取多选题,并且写入答题卡的,并且转换答题卡的id
-        List<AnswerSheet> multipleChoice = saveSingleChoiceReturn(2L);
+        List<AnswerSheet> multipleChoice = saveSingleChoiceReturn(2L);//写入答题卡的,返回答题卡bean
         List<Long> multipleChoiceIds = AnswerSheetToList(multipleChoice);
 
         //3.获取从题库中获取判断题,并且写入答题卡的,并且转换答题卡的id
-        List<AnswerSheet> ifQuestion = saveSingleChoiceReturn(3L);
+        List<AnswerSheet> ifQuestion = saveSingleChoiceReturn(3L);//写入答题卡的,返回答题卡bean
         List<Long> ifQuestionIds = AnswerSheetToList(ifQuestion);
 
         //4.把考试每个题 型出题数量 转为josn格式 [{"1":15},{"2":10},{"3":5}] , 1:单选题出15道,2:多选题出10道,3:判断题出5道
@@ -150,8 +150,8 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      * @param ifQuestion 判断题
      * @return 试卷信息
      */
-    private TestPaperingDto testPaperResult(TestPaper testPaper, List<AnswerSheet> singleChoice, List<AnswerSheet> multipleChoice, List<AnswerSheet> ifQuestion) {
-        TestPaperingDto dto = new TestPaperingDto();
+    private TestPaperingVo testPaperResult(TestPaper testPaper, List<AnswerSheet> singleChoice, List<AnswerSheet> multipleChoice, List<AnswerSheet> ifQuestion) {
+        TestPaperingVo dto = new TestPaperingVo();
         //这里只是写入题目,没有写入题目
         List<Topic> singleChoiceList = BeanCopyUtils.copyBeans(singleChoice, Topic.class);
         List<Topic> multipleChoiceList = BeanCopyUtils.copyBeans(multipleChoice, Topic.class);
@@ -161,6 +161,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         optionSetList(multipleChoiceList,multipleChoice);
         optionSetList(ifQuestionList,ifQuestion);
         dto.setDuration(examNacosConfig.getDuration())
+              .setTestPaperId(testPaper.getTestPaperId())
               .setSettingTotalPoints(testPaper.getSettingTotalPoints())
                 .setSingleChoice(singleChoiceList)
                 .setMultipleChoice(multipleChoiceList)
@@ -256,6 +257,11 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         List<QuestionBank> list = questionBankService.getRandomQuestions(Type, aLong);
         //2.写入答题卡的
         List<AnswerSheet> beans = BeanCopyUtils.copyBeans(list, AnswerSheet.class);
+        Long userId = SecurityUtils.getUserId();
+        beans.stream()
+                .forEach(e->{
+                    e.setUserId(userId);
+                });
         beans.stream().forEach(this::resetCommonFields);//重置公共字段
         boolean b = answerSheetService.saveBatch(beans);
         if (!b) {

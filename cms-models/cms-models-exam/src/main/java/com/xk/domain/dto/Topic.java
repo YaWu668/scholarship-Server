@@ -8,6 +8,10 @@ import java.util.List;
 @lombok.Data
 public class Topic {
     /**
+     * 答题卡的id
+     */
+    private Long answerSheetId;
+    /**
      * 选项
      */
     private List<String> arrOptions;

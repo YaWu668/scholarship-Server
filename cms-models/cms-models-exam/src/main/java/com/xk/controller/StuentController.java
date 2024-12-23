@@ -4,7 +4,7 @@ import com.cms.common.core.web.domain.Response;
 
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
-import com.xk.domain.dto.TestPaperingDto;
+import com.xk.domain.vo.TestPaperingVo;
 import com.xk.service.TestPaperService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,8 +32,10 @@ public class StuentController {
      * @return
      */
     @GetMapping("/start")
+    // 权限格式为：模块:功能:操作
+//    @RequiresPermissions("qu:student:start")
     @Log(title = "申请开始考试", businessType = BusinessType.INSERT)
-    public Response<TestPaperingDto>  startTheExamination(){
+    public Response<TestPaperingVo>  startTheExamination(){
         return testPaperService.startTheExamination();
     }
 }

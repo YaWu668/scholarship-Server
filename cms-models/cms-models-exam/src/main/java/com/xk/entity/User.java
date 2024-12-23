@@ -22,7 +22,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @NoArgsConstructor
 @TableName("sys_user")
 public class User  {
-    //用户ID@TableId
+    //用户ID
+    @TableId
     private Long userId;
 
     //用户账号, (学生就学号, 老师就是工号)

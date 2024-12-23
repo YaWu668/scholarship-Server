@@ -1,5 +1,6 @@
-package com.xk.domain.dto;
+package com.xk.domain.vo;
 
+import com.xk.domain.dto.Topic;
 import lombok.experimental.Accessors;
 
 import java.util.List;
@@ -9,11 +10,15 @@ import java.util.List;
  */
 @lombok.Data
 @Accessors(chain = true)
-public class TestPaperingDto {
+public class TestPaperingVo {
     /**
      * 考试总时间90分钟
      */
     private Long duration;
+    /**
+     * 试卷id
+     */
+    private Long testPaperId;
     /**
      * 判断题
      */

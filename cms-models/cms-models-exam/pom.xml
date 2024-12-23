@@ -18,6 +18,7 @@
 
 
     <dependencies>
+
         <!-- SpringCloud Alibaba Nacos -->
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
@@ -95,21 +96,6 @@
         </dependency>
     </dependencies>
 
-
-    <profiles>
-        <profile>
-            <id>lazy-load</id>
-            <dependencies>
-                <!-- 这些依赖只有在激活 lazy-load profile 时才会被包含 -->
-                <dependency>
-                    <groupId>com.example</groupId>
-                    <artifactId>example-library</artifactId>
-                    <version>1.0.0</version>
-                </dependency>
-            </dependencies>
-        </profile>
-    </profiles>
-
     <build>
         <finalName>${project.artifactId}</finalName>
         <plugins>
@@ -126,5 +112,4 @@
             </plugin>
         </plugins>
     </build>
-
 </project>
