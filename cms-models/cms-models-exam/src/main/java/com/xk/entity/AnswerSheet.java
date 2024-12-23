@@ -3,6 +3,9 @@ package com.xk.entity;
 import java.util.Date;
 
 import java.io.Serializable;
+
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -37,9 +40,14 @@ public class AnswerSheet  {
     //题目选修, 使用数组存储 ["A.选项1", "B.选项2","C.选项3", "D.选项4"]
     private String arrOptions;
     //创建时间
+    @TableField(fill = FieldFill.INSERT)
     private Date createTime;
     //创建人的用户id
+    @TableField(fill = FieldFill.INSERT)
     private Long createBy;
     //更新时间有数据修改会自动更新
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private Date updateTime;
+    @TableField(fill = FieldFill.INSERT_UPDATE)
+    private Long updateBy;
 }

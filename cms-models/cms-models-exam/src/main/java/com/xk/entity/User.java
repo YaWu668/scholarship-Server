@@ -4,12 +4,11 @@ import java.util.Date;
 
 import java.io.Serializable;
 
-import com.baomidou.mybatisplus.annotation.TableLogic;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+
 /**
  * 用户信息表(User)表实体类
  *
@@ -61,14 +60,17 @@ public class User  {
     private String loginIp;
     //最后登录时间
     private Date loginDate;
-    //创建者
-    private String createBy;
     //创建时间
+    @TableField(fill = FieldFill.INSERT)
     private Date createTime;
-    //更新者
-    private String updateBy;
-    //更新时间
+    //创建人的用户id
+    @TableField(fill = FieldFill.INSERT)
+    private Long createBy;
+    //更新时间有数据修改会自动更新
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private Date updateTime;
+    @TableField(fill = FieldFill.INSERT_UPDATE)
+    private Long updateBy;
     //备注
     private String remark;
     //部门ID
