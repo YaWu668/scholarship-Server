@@ -34,5 +34,10 @@ public interface TestPaperService extends IService<TestPaper> {
      * @return
      */
     void submitTestPaper(TestPaperDto testPaperDto);
+
+    /**
+     * 自动提交超时试卷
+     */
+    void autoSubmitOvertimeTextPaper();
 }
 

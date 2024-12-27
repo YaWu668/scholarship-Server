@@ -29,6 +29,7 @@ import com.xk.service.TestPaperService;
 import com.xk.service.UserService;
 import com.xk.service.YearTypeService;
 import com.xk.utils.BeanCopyUtils;
+import com.xk.utils.TaskContext;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -114,12 +115,16 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
     @Override
     @Transactional
     public void submitTestPaper(TestPaperDto testPaperDto) {
-        // 考试结束之后不允许提交试卷，但是允许延迟1分钟
         TestPaper testPaper = this.getById(testPaperDto.getTestPaperId());
+        // 考试结束之后不允许提交试卷，但是允许延迟1分钟（但是自动交卷的定时任务任何时间都允许交卷）
         Calendar calendar = Calendar.getInstance();
         calendar.add(Calendar.MINUTE, -1);
-        if (calendar.getTime().after(testPaper.getEndTime())) {
-            throw new ServiceException("考试已结束，无法提交试卷",400);
+        if (!TaskContext.isTaskContext() && calendar.getTime().after(testPaper.getEndTime())) {
+            throw new ServiceException("考试已结束，无法提交试卷", 400);
+        }
+        // 不可重复交卷
+        if (testPaper.getEndSubmitTime() != null) {
+            throw new ServiceException("请勿重复交卷", 400);
         }
 
         // 查询答题卡
@@ -155,12 +160,34 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         }
 
         // 更新试卷表
+        // 是否合格 = 得分 >= 通过分数百分比 * 试卷总分
+        boolean isPass = finalScoreTotal >= (passTotal * totalPoints / 100D);
         testPaper.setTotalPoints(finalScoreTotal)
-                .setIsPass(finalScoreTotal >= passTotal * totalPoints ? TestPaperIsPassEnum.PASS.getValue() : TestPaperIsPassEnum.NOT_PASS.getValue())
+                .setIsPass(isPass ? TestPaperIsPassEnum.PASS.getValue() : TestPaperIsPassEnum.NOT_PASS.getValue())
                 .setEndSubmitTime(new Date())
-                .setUpdateBy(null)
+                .setCreateTime(null)
+                .setUpdateBy(TaskContext.isTaskContext() ? -1L : null)
                 .setUpdateTime(null);
         this.updateById(testPaper);
+    }
+
+    @Override
+    @Transactional
+    public void autoSubmitOvertimeTextPaper() {
+        // 找到24小时内未交卷，且已超过结束时间10分钟的试卷
+        Calendar beginTimeAfter = Calendar.getInstance();
+        beginTimeAfter.add(Calendar.HOUR, -24);
+        Calendar endTimeBefore = Calendar.getInstance();
+        endTimeBefore.add(Calendar.MINUTE, -10);
+        List<TestPaper> testPapers = this.list(new LambdaQueryWrapper<TestPaper>()
+                .isNull(TestPaper::getEndSubmitTime)
+                .ge(TestPaper::getBeginTime, beginTimeAfter)
+                .lt(TestPaper::getEndTime, endTimeBefore)
+                .select(TestPaper::getTestPaperId));
+        // 轮训交卷
+        for (TestPaper testPaper : testPapers) {
+            this.submitTestPaper(new TestPaperDto().setTestPaperId(testPaper.getTestPaperId()));
+        }
     }
 
     /**

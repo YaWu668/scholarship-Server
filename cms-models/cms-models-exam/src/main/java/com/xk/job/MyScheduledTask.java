@@ -1,7 +1,6 @@
 package com.xk.job;
 
-import com.xk.entity.YearType;
-import com.xk.service.YearTypeService;
+import com.xk.service.TestPaperService;
 import com.xk.utils.TaskContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +18,11 @@ public class MyScheduledTask {
 //    private final YearTypeService yearTypeService;
 
     /**
+     * 试卷service
+     */
+    private final TestPaperService testPaperService;
+
+    /**
      * 测试使用自动填充,来区分定时任务
      */
     @Async
@@ -33,6 +37,22 @@ public class MyScheduledTask {
         } finally {
             TaskContext.clear(); // 清理上下文
             log.info("定时任务执行结束");
+        }
+    }
+
+    /**
+     * 自动提交超时试卷
+     */
+    @Async
+    @Scheduled(fixedRate = 600000)
+    public void autoSubmitOvertimeTextPaper() {
+        try {
+            TaskContext.setTaskContext(true);
+            log.info("开始定时任务【自动提交超时试卷】");
+            testPaperService.autoSubmitOvertimeTextPaper();
+        } finally {
+            TaskContext.clear();
+            log.info("结束定时任务【自动提交超时试卷】");
         }
     }
 }
