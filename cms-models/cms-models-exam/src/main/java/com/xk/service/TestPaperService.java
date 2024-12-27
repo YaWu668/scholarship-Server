@@ -2,7 +2,8 @@ package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.domain.dto.AnswerSheetDto;
-import com.xk.domain.vo.TestPaperingVo;
+import com.xk.domain.dto.TestPaperDto;
+import com.xk.domain.vo.TestPaperVo;
 import com.xk.entity.TestPaper;
 
 
@@ -17,7 +18,7 @@ public interface TestPaperService extends IService<TestPaper> {
      * 开始考试
      * @return
      */
-    TestPaperingVo startTheExamination();
+    TestPaperVo startTheExamination();
 
     /**
      * 提交答题卡
@@ -25,5 +26,13 @@ public interface TestPaperService extends IService<TestPaper> {
      * @param answerSheetDto
      */
     void submitAnswerSheet(AnswerSheetDto answerSheetDto);
+
+    /**
+     * 最后提交试卷
+     *
+     * @param testPaperDto
+     * @return
+     */
+    void submitTestPaper(TestPaperDto testPaperDto);
 }
 

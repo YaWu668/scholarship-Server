@@ -6,11 +6,11 @@ import lombok.experimental.Accessors;
 import java.util.List;
 
 /**
- * 考试试卷DTO
+ * 考试试卷VO
  */
 @lombok.Data
 @Accessors(chain = true)
-public class TestPaperingVo {
+public class TestPaperVo {
     /**
      * 考试总时间90分钟
      */

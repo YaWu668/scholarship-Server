@@ -4,7 +4,8 @@ import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.dto.AnswerSheetDto;
-import com.xk.domain.vo.TestPaperingVo;
+import com.xk.domain.dto.TestPaperDto;
+import com.xk.domain.vo.TestPaperVo;
 import com.xk.service.TestPaperService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -38,7 +39,7 @@ public class StuentController {
     // 权限格式为：模块:功能:操作
 //    @RequiresPermissions("qu:student:start")
     @Log(title = "申请开始考试", businessType = BusinessType.INSERT)
-    public Response<TestPaperingVo> startTheExamination(){
+    public Response<TestPaperVo> startTheExamination(){
         return Response.success(testPaperService.startTheExamination());
     }
 
@@ -47,6 +48,14 @@ public class StuentController {
     @Log(title = "提交答题卡", businessType = BusinessType.UPDATE)
     public Response<Void> submitAnswerSheet(@RequestBody @Validated AnswerSheetDto answerSheetDto) {
         testPaperService.submitAnswerSheet(answerSheetDto);
+        return Response.success();
+    }
+
+    @PostMapping("/submitTestPaper")
+    //    @RequiresPermissions("qu:student:start")
+    @Log(title = "提交试卷", businessType = BusinessType.UPDATE)
+    public Response<Void> submitTestPaper(@RequestBody @Validated TestPaperDto testPaperDto) {
+        testPaperService.submitTestPaper(testPaperDto);
         return Response.success();
     }
 }

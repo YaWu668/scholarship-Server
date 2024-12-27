@@ -1,16 +1,14 @@
 package com.xk.entity;
 
-import java.util.Date;
-
-import java.io.Serializable;
-
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+
+import java.util.Date;
 /**
  * 答题卡表(AnswerSheet)表实体类
  *
@@ -27,9 +25,9 @@ public class AnswerSheet  {
     //答题卡id
     @TableId
     private Long answerSheetId;
-    /**
-     * 学生的用户id
-     */
+    //题目类型: 示例1.单选题 2.多选题 3.判断题
+    private Long questionType;
+    //学生的用户id
     private Long userId;
     //学生的答案 单选题[1],多选题[2,3],判断题[0],没有答题就是null
     private String studentAnswer;

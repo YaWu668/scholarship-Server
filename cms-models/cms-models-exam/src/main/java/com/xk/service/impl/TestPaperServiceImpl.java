@@ -1,16 +1,20 @@
 package com.xk.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.security.utils.SecurityUtils;
+import com.xk.TestPaperIsPassEnum;
 import com.xk.config.ExamNacosConfig;
 import com.xk.domain.dto.AnswerSheetDto;
+import com.xk.domain.dto.TestPaperDto;
 import com.xk.domain.dto.Topic;
-import com.xk.domain.vo.TestPaperingVo;
+import com.xk.domain.vo.TestPaperVo;
 import com.xk.entity.AnswerSheet;
 import com.xk.entity.ExamEligibility;
 import com.xk.entity.QuestionBank;
@@ -26,11 +30,14 @@ import com.xk.service.UserService;
 import com.xk.service.YearTypeService;
 import com.xk.utils.BeanCopyUtils;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -73,7 +80,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
 
     @Override
     @Transactional
-    public TestPaperingVo startTheExamination() {
+    public TestPaperVo startTheExamination() {
         // 1.获取用户的考试资格的年度id
         List<Long> userYearTypeId = getUserYearTypeId(); //为null和元素为0则抛出异常
         //2.根据用户当前的年度id,当前时间在合法考试时间
@@ -88,11 +95,12 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
     }
 
     @Override
+    @Transactional
     public void submitAnswerSheet(AnswerSheetDto answerSheetDto) {
         // 考试结束之后不允许提交答题卡（允许延迟5秒钟，以防网络延迟）
         TestPaper testPaper = this.getById(answerSheetDto.getTestPaperId());
         Calendar calendar = Calendar.getInstance();
-        calendar.add(Calendar.SECOND, 5);
+        calendar.add(Calendar.SECOND, -5);
         if (calendar.getTime().after(testPaper.getEndTime())) {
             throw new ServiceException("考试已结束，无法提交答题卡",400);
         }
@@ -100,6 +108,59 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         answerSheetService.updateById(new AnswerSheet()
                 .setAnswerSheetId(answerSheetDto.getAnswerSheetId())
                 .setStudentAnswer(answerSheetDto.getStudentAnswer()));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override
+    @Transactional
+    public void submitTestPaper(TestPaperDto testPaperDto) {
+        // 考试结束之后不允许提交试卷，但是允许延迟1分钟
+        TestPaper testPaper = this.getById(testPaperDto.getTestPaperId());
+        Calendar calendar = Calendar.getInstance();
+        calendar.add(Calendar.MINUTE, -1);
+        if (calendar.getTime().after(testPaper.getEndTime())) {
+            throw new ServiceException("考试已结束，无法提交试卷",400);
+        }
+
+        // 查询答题卡
+        Map<String, Object> map = (Map<String, Object>) JSON.parse(testPaper.getAnswerSheetIds());
+        List<String> answerSheetIds = new ArrayList<>();
+        CollUtil.addAll(answerSheetIds, (List<String>) map.get("singleChoice"));
+        CollUtil.addAll(answerSheetIds, (List<String>) map.get("multipleChoice"));
+        CollUtil.addAll(answerSheetIds, (List<String>) map.get("ifQuestion"));
+        List<AnswerSheet> answerSheets = new ArrayList<>();
+        for (List<String> ids : CollUtil.split(answerSheetIds, 100)) {
+            // 分批查询，避免单次查询条件过多
+            CollUtil.addAll(answerSheets, answerSheetService.listByIds(ids));
+        }
+
+        // 计算单题得分
+        Long totalPoints = examNacosConfig.getTotalPoints();
+        Long passTotal = examNacosConfig.getPassTotal();
+        Map<Long, Long> scorePersentage = examNacosConfig.getConfig();
+        Map<Long, Long> typeNums = examNacosConfig.getTypeNums();
+        Map<Long, Double> typeSingleScoreMap = new HashMap<>();
+        for (Map.Entry<Long, Long> entry : typeNums.entrySet()) {
+            // 计算每种类型题目的单题分数：单题得分 = (试卷总分 * 题目类型分数占比) / 题目类型题数
+            Double singleScore = (totalPoints * scorePersentage.get(entry.getKey()) / 100D) / entry.getValue();
+            typeSingleScoreMap.put(entry.getKey(), singleScore);
+        }
+
+        // 汇总答题卡得分
+        Double finalScoreTotal = 0D;
+        for (AnswerSheet answerSheet : answerSheets) {
+            if (StringUtils.equals(answerSheet.getStudentAnswer(), answerSheet.getCorrect())) {
+                finalScoreTotal += typeSingleScoreMap.get(answerSheet.getQuestionType());
+            }
+        }
+
+        // 更新试卷表
+        testPaper.setTotalPoints(finalScoreTotal)
+                .setIsPass(finalScoreTotal >= passTotal * totalPoints ? TestPaperIsPassEnum.PASS.getValue() : TestPaperIsPassEnum.NOT_PASS.getValue())
+                .setEndSubmitTime(new Date())
+                .setUpdateBy(null)
+                .setUpdateTime(null);
+        this.updateById(testPaper);
     }
 
     /**
@@ -124,7 +185,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      * 根据配置信息,生成试卷,并且返回试卷信息
      * @return 试卷信息
      */
-    private TestPaperingVo generateTestPaper(Long yearId) {
+    private TestPaperVo generateTestPaper(Long yearId) {
          //1.获取从题库中获取单选题,并且写入答题卡的,并且转换答题卡的id
          List<AnswerSheet> singleChoice = saveSingleChoiceReturn(1L);//写入答题卡的,返回答题卡bean
         List<Long> singleChoiceIds =  AnswerSheetToList(singleChoice);
@@ -156,7 +217,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
                 .setAnswerSheetIds(answerSheetIdsJson)//答题卡id
                 .setTypeNums(typeNumsJson)//题型出题数量
                 .setSettingTotalPoints(examNacosConfig.getTotalPoints())//总分
-                .setPassTotal(examNacosConfig.getTotalPoints())//合格线
+                .setPassTotal(examNacosConfig.getPassTotal())//合格线
                 .setConfig(mapToJsonString)//每个题型占总分的百分百比例
                 .setBeginTime(startTime)//考试开始时间
                 .setEndTime(endTime);//考试结束时间
@@ -176,8 +237,8 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      * @param ifQuestion 判断题
      * @return 试卷信息
      */
-    private TestPaperingVo testPaperResult(TestPaper testPaper, List<AnswerSheet> singleChoice, List<AnswerSheet> multipleChoice, List<AnswerSheet> ifQuestion) {
-        TestPaperingVo dto = new TestPaperingVo();
+    private TestPaperVo testPaperResult(TestPaper testPaper, List<AnswerSheet> singleChoice, List<AnswerSheet> multipleChoice, List<AnswerSheet> ifQuestion) {
+        TestPaperVo dto = new TestPaperVo();
         //这里只是写入题目,没有写入题目
         List<Topic> singleChoiceList = BeanCopyUtils.copyBeans(singleChoice, Topic.class);
         List<Topic> multipleChoiceList = BeanCopyUtils.copyBeans(multipleChoice, Topic.class);
@@ -284,11 +345,8 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         //2.写入答题卡的
         List<AnswerSheet> beans = BeanCopyUtils.copyBeans(list, AnswerSheet.class);
         Long userId = SecurityUtils.getUserId();
-        beans.stream()
-                .forEach(e->{
-                    e.setUserId(userId);
-                });
-        beans.stream().forEach(this::resetCommonFields);//重置公共字段
+        beans.forEach(e-> e.setUserId(userId).setQuestionType(Type));
+        beans.forEach(this::resetCommonFields);//重置公共字段
         boolean b = answerSheetService.saveBatch(beans);
         if (!b) {
             throw new ServiceException("写入答题卡失败");

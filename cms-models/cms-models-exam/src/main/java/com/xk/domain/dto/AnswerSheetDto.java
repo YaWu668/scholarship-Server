@@ -3,11 +3,12 @@ package com.xk.domain.dto;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.experimental.Accessors;
 
 import javax.validation.constraints.NotNull;
 
 /**
- * 答题卡表(AnswerSheet)表实体类
+ * 答题卡表(AnswerSheet)DTO
  *
  * @author YaWu
  * @since 2024-12-15 00:00:18
@@ -16,7 +17,7 @@ import javax.validation.constraints.NotNull;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-@lombok.experimental.Accessors(chain = true)
+@Accessors(chain = true)
 public class AnswerSheetDto {
     //答题卡id
     @NotNull(message = "答题卡id不可为空")

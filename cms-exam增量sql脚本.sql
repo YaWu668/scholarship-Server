@@ -1,0 +1,1 @@
+ALTER TABLE `cms-plus`.t_answer_sheet ADD question_type BIGINT NOT NULL COMMENT '问题类型';
