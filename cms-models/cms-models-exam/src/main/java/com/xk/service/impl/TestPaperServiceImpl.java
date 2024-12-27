@@ -229,7 +229,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         // 查询登录用户拥有的橘色
         List<SysRole> sysRoles = this.selectUserRoles();
         // 分角色查询试卷
-        PageDTO<TestPaperPageVo> page = null;
+        PageDTO<TestPaperPageVo> page;
         if (hasRole(sysRoles, UserRoleEnum.ADMIN)) {
             page = selectAdminTestPaperPage(testPaperPageDto);
         } else if (hasRole(sysRoles, UserRoleEnum.TEACHER)) {
