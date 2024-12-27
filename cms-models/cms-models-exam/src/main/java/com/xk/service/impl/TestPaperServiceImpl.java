@@ -253,18 +253,21 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         }
         Page<TestPaper> page = testPaperPageDto.toMpPageDefaultSortByCreateTimeDesc();
         this.page(page, paperWrapper);
-
-        // 设置年名称
-        Set<Long> yearIds = page.getRecords().stream().map(TestPaper::getYearTypeId).collect(Collectors.toSet());
-        List<YearType> yearTypes = yearTypeService.listByIds(yearIds);
-        return PageDTO.of(page, e -> {
-            TestPaperPageVo vo = BeanCopyUtils.copyBean(e, TestPaperPageVo.class);
-            yearTypes.stream()
-                    .filter(y -> y.getYearTypeId().equals(vo.getYearTypeId()))
-                    .findFirst()
-                    .ifPresent(y -> vo.setYearTypeName(y.getYearTypeName()));
-            return vo;
-        });
+        if (CollUtil.isNotEmpty(page.getRecords())) {
+            // 设置年名称
+            Set<Long> yearIds = page.getRecords().stream().map(TestPaper::getYearTypeId).collect(Collectors.toSet());
+            List<YearType> yearTypes = yearTypeService.listByIds(yearIds);
+            return PageDTO.of(page, e -> {
+                TestPaperPageVo vo = BeanCopyUtils.copyBean(e, TestPaperPageVo.class);
+                yearTypes.stream()
+                        .filter(y -> y.getYearTypeId().equals(vo.getYearTypeId()))
+                        .findFirst()
+                        .ifPresent(y -> vo.setYearTypeName(y.getYearTypeName()));
+                return vo;
+            });
+        } else {
+            return PageDTO.of(page, TestPaperPageVo.class);
+        }
     }
 
     /**
