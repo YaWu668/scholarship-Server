@@ -64,7 +64,7 @@ public class PublicController {
     private final TestPaperService testPaperService;
 
     @GetMapping("/getTestPaperPage")
-    @Log(title = "申请开始考试", businessType = BusinessType.OTHER)
+    @Log(title = "分页查询试卷列表", businessType = BusinessType.OTHER)
     public Response<PageDTO<TestPaperPageVo>> getTestPaperPage(@RequestBody @Validated TestPaperPageDto testPaperPageDto){
         return Response.success(testPaperService.getTestPaperPage(testPaperPageDto));
     }
