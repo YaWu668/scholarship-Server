@@ -236,6 +236,8 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             page = selectTeacherTestPaperPage(testPaperPageDto);
         } else if (hasRole(sysRoles, UserRoleEnum.STUDNET)) {
             page = selectStudentTestPaperPage(testPaperPageDto);
+        } else {
+            throw new ServiceException("无查阅试卷权限");
         }
         return page;
     }
