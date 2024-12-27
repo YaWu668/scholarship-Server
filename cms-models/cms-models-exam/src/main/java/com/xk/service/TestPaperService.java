@@ -2,7 +2,10 @@ package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.domain.dto.AnswerSheetDto;
+import com.xk.domain.dto.PageDTO;
 import com.xk.domain.dto.TestPaperDto;
+import com.xk.domain.dto.TestPaperPageDto;
+import com.xk.domain.vo.TestPaperPageVo;
 import com.xk.domain.vo.TestPaperVo;
 import com.xk.entity.TestPaper;
 
@@ -39,5 +42,13 @@ public interface TestPaperService extends IService<TestPaper> {
      * 自动提交超时试卷
      */
     void autoSubmitOvertimeTextPaper();
+
+    /**
+     * 查询试卷列表
+     *
+     * @param testPaperPageDto
+     * @return
+     */
+    PageDTO<TestPaperPageVo> getTestPaperPage(TestPaperPageDto testPaperPageDto);
 }
 

@@ -12,7 +12,7 @@ import java.util.List;
 @Accessors(chain = true)
 public class TestPaperVo {
     /**
-     * 考试总时间90分钟
+     * 考试总时间
      */
     private Long duration;
     /**

@@ -6,25 +6,34 @@ import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.security.utils.SecurityUtils;
-import com.xk.TestPaperIsPassEnum;
 import com.xk.config.ExamNacosConfig;
 import com.xk.domain.dto.AnswerSheetDto;
+import com.xk.domain.dto.PageDTO;
 import com.xk.domain.dto.TestPaperDto;
+import com.xk.domain.dto.TestPaperPageDto;
 import com.xk.domain.dto.Topic;
+import com.xk.domain.vo.TestPaperPageVo;
 import com.xk.domain.vo.TestPaperVo;
 import com.xk.entity.AnswerSheet;
 import com.xk.entity.ExamEligibility;
 import com.xk.entity.QuestionBank;
+import com.xk.entity.StudentClass;
+import com.xk.entity.TeacherClass;
 import com.xk.entity.TestPaper;
 import com.xk.entity.User;
 import com.xk.entity.YearType;
+import com.xk.enums.QueryTestPaperRoleEnum;
+import com.xk.enums.TestPaperIsPassEnum;
 import com.xk.mapper.TestPaperMapper;
 import com.xk.service.AnswerSheetService;
 import com.xk.service.ExamEligibilityService;
 import com.xk.service.QuestionBankService;
+import com.xk.service.StudentClassService;
+import com.xk.service.TeacherClassService;
 import com.xk.service.TestPaperService;
 import com.xk.service.UserService;
 import com.xk.service.YearTypeService;
@@ -41,6 +50,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -77,6 +87,16 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      *用户的服务
      */
     private final UserService userService;
+
+    /**
+     * 老师班级对照服务
+     */
+    private final TeacherClassService teacherClassService;
+
+    /**
+     * 学生班级对照服务
+     */
+    private final StudentClassService studentClassService;
 
 
     @Override
@@ -188,6 +208,63 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         for (TestPaper testPaper : testPapers) {
             this.submitTestPaper(new TestPaperDto().setTestPaperId(testPaper.getTestPaperId()));
         }
+    }
+
+    @Override
+    public PageDTO<TestPaperPageVo> getTestPaperPage(TestPaperPageDto testPaperPageDto) {
+        LambdaQueryWrapper<TestPaper> paperWrapper = new LambdaQueryWrapper<>();
+        paperWrapper.lt(TestPaper::getEndTime, new Date());
+        if (QueryTestPaperRoleEnum.STUDENT.getValue() == testPaperPageDto.getRole()) {
+            // 学生只能看自己的试卷，用当前userId查询
+            paperWrapper.eq(TestPaper::getUserId, SecurityUtils.getUserId());
+        } else if (QueryTestPaperRoleEnum.TEACHER.getValue() == testPaperPageDto.getRole()) {
+            // 老师能看自己班级的所有学生的试卷，先查学生，再查试卷
+            LambdaQueryWrapper<TeacherClass> teacherWrapper = new LambdaQueryWrapper<>();
+            teacherWrapper.eq(TeacherClass::getUserId, SecurityUtils.getUserId());
+            List<TeacherClass> teacherClasses = teacherClassService.list(teacherWrapper);
+            if (CollUtil.isNotEmpty(teacherClasses)) {
+                List<Long> classIds = teacherClasses.stream().map(TeacherClass::getCollegeClassId).collect(Collectors.toList());
+                LambdaQueryWrapper<StudentClass> studentWrapper = new LambdaQueryWrapper<>();
+                studentWrapper.in(StudentClass::getCollegeClassId, classIds);
+                List<StudentClass> studentClasses = studentClassService.list(studentWrapper);
+                if (CollUtil.isNotEmpty(studentClasses)) {
+                    List<Long> studentIds = studentClasses.stream().map(StudentClass::getUserId).collect(Collectors.toList());
+                    paperWrapper.in(TestPaper::getUserId, studentIds);
+                }
+            }
+        } else if (QueryTestPaperRoleEnum.ADMIN.getValue() == testPaperPageDto.getRole()) {
+            // 管理员查所有的试卷，无条件
+        } else {
+            throw new ServiceException("非法的角色代码：" + testPaperPageDto.getRole());
+        }
+
+        // 带入页面入参查询条件查询
+        if (testPaperPageDto.getYearTypeId() != null) {
+            paperWrapper.eq(TestPaper::getYearTypeId, testPaperPageDto.getYearTypeId());
+        }
+        if (StringUtils.isNotBlank(testPaperPageDto.getNickName())) {
+            paperWrapper.like(TestPaper::getNickName, "%" + testPaperPageDto.getNickName() + "%");
+        }
+        if (StringUtils.isNotBlank(testPaperPageDto.getUserName())) {
+            paperWrapper.eq(TestPaper::getUserName, testPaperPageDto.getUserName());
+        }
+        if (testPaperPageDto.getIsPass() != null) {
+            paperWrapper.eq(TestPaper::getIsPass, testPaperPageDto.getIsPass());
+        }
+        Page<TestPaper> page = testPaperPageDto.toMpPageDefaultSortByCreateTimeDesc();
+        this.page(page, paperWrapper);
+
+        // 设置年名称
+        Set<Long> yearIds = page.getRecords().stream().map(TestPaper::getYearTypeId).collect(Collectors.toSet());
+        List<YearType> yearTypes = yearTypeService.listByIds(yearIds);
+        return PageDTO.of(page, e -> {
+            TestPaperPageVo vo = BeanCopyUtils.copyBean(e, TestPaperPageVo.class);
+            yearTypes.stream()
+                    .filter(y -> y.getYearTypeId().equals(vo.getYearTypeId()))
+                    .findFirst()
+                    .ifPresent(y -> vo.setYearTypeName(y.getYearTypeName()));
+            return vo;
+        });
     }
 
     /**

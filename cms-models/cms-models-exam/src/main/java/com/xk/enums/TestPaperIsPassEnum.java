@@ -31,7 +31,7 @@
  *
  * Copyright version 2.0
  */
-package com.xk;
+package com.xk.enums;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
