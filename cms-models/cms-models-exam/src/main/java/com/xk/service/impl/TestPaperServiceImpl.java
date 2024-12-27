@@ -6,19 +6,30 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
-import com.cms.common.core.web.domain.Response;
 import com.cms.common.security.utils.SecurityUtils;
 import com.xk.config.ExamNacosConfig;
-import com.xk.domain.vo.TestPaperingVo;
+import com.xk.domain.dto.AnswerSheetDto;
 import com.xk.domain.dto.Topic;
-import com.xk.entity.*;
+import com.xk.domain.vo.TestPaperingVo;
+import com.xk.entity.AnswerSheet;
+import com.xk.entity.ExamEligibility;
+import com.xk.entity.QuestionBank;
+import com.xk.entity.TestPaper;
+import com.xk.entity.User;
+import com.xk.entity.YearType;
 import com.xk.mapper.TestPaperMapper;
-import com.xk.service.*;
+import com.xk.service.AnswerSheetService;
+import com.xk.service.ExamEligibilityService;
+import com.xk.service.QuestionBankService;
+import com.xk.service.TestPaperService;
+import com.xk.service.UserService;
+import com.xk.service.YearTypeService;
 import com.xk.utils.BeanCopyUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -62,7 +73,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
 
     @Override
     @Transactional
-    public Response<TestPaperingVo> startTheExamination() {
+    public TestPaperingVo startTheExamination() {
         // 1.获取用户的考试资格的年度id
         List<Long> userYearTypeId = getUserYearTypeId(); //为null和元素为0则抛出异常
         //2.根据用户当前的年度id,当前时间在合法考试时间
@@ -74,6 +85,21 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         }
         //4.根据配置信息,生成试卷,并且返回试卷信息
         return generateTestPaper(yearId);
+    }
+
+    @Override
+    public void submitAnswerSheet(AnswerSheetDto answerSheetDto) {
+        // 考试结束之后不允许提交答题卡（允许延迟5秒钟，以防网络延迟）
+        TestPaper testPaper = this.getById(answerSheetDto.getTestPaperId());
+        Calendar calendar = Calendar.getInstance();
+        calendar.add(Calendar.SECOND, 5);
+        if (calendar.getTime().after(testPaper.getEndTime())) {
+            throw new ServiceException("考试已结束，无法提交答题卡",400);
+        }
+        // 更新答题卡答案
+        answerSheetService.updateById(new AnswerSheet()
+                .setAnswerSheetId(answerSheetDto.getAnswerSheetId())
+                .setStudentAnswer(answerSheetDto.getStudentAnswer()));
     }
 
     /**
@@ -98,7 +124,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      * 根据配置信息,生成试卷,并且返回试卷信息
      * @return 试卷信息
      */
-    private Response<TestPaperingVo> generateTestPaper(Long yearId) {
+    private TestPaperingVo generateTestPaper(Long yearId) {
          //1.获取从题库中获取单选题,并且写入答题卡的,并且转换答题卡的id
          List<AnswerSheet> singleChoice = saveSingleChoiceReturn(1L);//写入答题卡的,返回答题卡bean
         List<Long> singleChoiceIds =  AnswerSheetToList(singleChoice);
@@ -139,7 +165,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             throw new ServiceException("生成试卷失败");
         }
         //9.返回试卷信息,根据单选题的
-        return Response.success(testPaperResult(testPaper, singleChoice, multipleChoice, ifQuestion));
+        return testPaperResult(testPaper, singleChoice, multipleChoice, ifQuestion);
     }
 
     /**
@@ -302,7 +328,6 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             if(isExamTime(yearType,currentTime)){
                 count++;
                 yearsId = yearType.getYearTypeId();
-                continue;
             }
         }
         if(count == 0){

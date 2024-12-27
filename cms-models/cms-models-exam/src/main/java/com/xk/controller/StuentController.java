@@ -1,13 +1,16 @@
 package com.xk.controller;
 
 import com.cms.common.core.web.domain.Response;
-
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
+import com.xk.domain.dto.AnswerSheetDto;
 import com.xk.domain.vo.TestPaperingVo;
 import com.xk.service.TestPaperService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,7 +38,15 @@ public class StuentController {
     // 权限格式为：模块:功能:操作
 //    @RequiresPermissions("qu:student:start")
     @Log(title = "申请开始考试", businessType = BusinessType.INSERT)
-    public Response<TestPaperingVo>  startTheExamination(){
-        return testPaperService.startTheExamination();
+    public Response<TestPaperingVo> startTheExamination(){
+        return Response.success(testPaperService.startTheExamination());
+    }
+
+    @PostMapping("/submitAnswerSheet")
+    //    @RequiresPermissions("qu:student:start")
+    @Log(title = "提交答题卡", businessType = BusinessType.UPDATE)
+    public Response<Void> submitAnswerSheet(@RequestBody @Validated AnswerSheetDto answerSheetDto) {
+        testPaperService.submitAnswerSheet(answerSheetDto);
+        return Response.success();
     }
 }

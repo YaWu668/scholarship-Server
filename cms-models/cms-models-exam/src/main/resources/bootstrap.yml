@@ -1,39 +1,96 @@
-# Tomcat ,nacos拉取失败的默认配置端口
-server:
-  port: 10668
+## Tomcat ,nacos拉取失败的默认配置端口
+#server:
+#  port: 10668
+#
+## Spring
+#spring:
+#  application:
+#    # 应用名称
+#    name: cms-exam
+#  profiles:
+#    # 环境配置
+#    active: quA
+#  cloud:
+#    nacos:
+#      # 服务注册、配置拉取地址
+#      server-addr: 10.8.0.99:8848
+##      server-addr: 192.168.137.220:8848
+#      #  服务发现中心
+#      discovery:
+#        namespace: quA
+#        group: cms-project
+#        username: stuentDev
+#        password: QuJi@21612002.
+#       # 配置中心
+#      config:
+#        namespace: quA
+#        group: cms-project
+#        # 配置文件格式
+#        file-extension: yml
+#        username: stuentDev
+#        password: QuJi@21612002.
+#        # 共享配置
+#        shared-configs:
+#          - data-id: applicationExam-quA.yml
+#            group: cms-project
+#            namespace: quA
 
-# Spring
+
+
+
+
+
+##################### JohnsonEEE的配置 #####################
+server:
+  port: 8080
+
 spring:
   application:
-    # 应用名称
     name: cms-exam
   profiles:
-    # 环境配置
     active: quA
   cloud:
     nacos:
-      # 服务注册、配置拉取地址
-      server-addr: 10.8.0.99:8848
-#      server-addr: 192.168.137.220:8848
-      #  服务发现中心
+      server-addr: localhost:8848
       discovery:
-        namespace: quA
+        namespace: 0401922f-8c99-40f5-8efa-723f407b31a1
         group: cms-project
-        username: stuentDev
-        password: QuJi@21612002.
-       # 配置中心
       config:
-        namespace: quA
+        namespace: 0401922f-8c99-40f5-8efa-723f407b31a1
         group: cms-project
-        # 配置文件格式
         file-extension: yml
-        username: stuentDev
-        password: QuJi@21612002.
-        # 共享配置
         shared-configs:
           - data-id: applicationExam-quA.yml
             group: cms-project
-            namespace: quA
 
 
 
+
+#  autoconfigure:
+#    exclude: com.alibaba.druid.spring.boot.autoconfigure.DruidDataSourceAutoConfigure
+#  mvc:
+#    pathmatch:
+#      matching-strategy: ant_path_matcher
+#  jackson:
+#    default-property-inclusion: non_null
+#  redis:
+#    host: 192.168.20.80
+#    port: 6379
+#    password: Yxrm211!
+#  datasource:
+#    driver-class-name: com.mysql.cj.jdbc.Driver
+#    url: jdbc:mysql://127.0.0.1:3306/cms?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8
+#    username: yiyi
+#    password: 123456
+#
+#
+#mybatis-plus:
+#  configuration:
+#    map-underscore-to-camel-case: true # 开启驼峰命名转换
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl # SQL 日志输出到控制台
+#  global-config:
+#    db-config:
+#      id-type: auto # 主键策略
+#      logic-delete-field: delFlag # 逻辑删除字段名
+#      logic-not-delete-value: 0 # 逻辑未删除值
+#      logic-delete-value: 1 # 逻辑删除值
