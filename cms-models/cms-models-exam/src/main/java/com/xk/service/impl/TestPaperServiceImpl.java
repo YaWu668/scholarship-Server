@@ -10,6 +10,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.security.utils.SecurityUtils;
+import com.cms.system.api.domain.pojo.SysRole;
+import com.cms.system.api.domain.pojo.SysUserRole;
 import com.xk.config.ExamNacosConfig;
 import com.xk.domain.dto.AnswerSheetDto;
 import com.xk.domain.dto.PageDTO;
@@ -26,13 +28,15 @@ import com.xk.entity.TeacherClass;
 import com.xk.entity.TestPaper;
 import com.xk.entity.User;
 import com.xk.entity.YearType;
-import com.xk.enums.QueryTestPaperRoleEnum;
 import com.xk.enums.TestPaperIsPassEnum;
+import com.xk.enums.UserRoleEnum;
 import com.xk.mapper.TestPaperMapper;
 import com.xk.service.AnswerSheetService;
 import com.xk.service.ExamEligibilityService;
 import com.xk.service.QuestionBankService;
 import com.xk.service.StudentClassService;
+import com.xk.service.SysRoleService;
+import com.xk.service.SysUserRoleService;
 import com.xk.service.TeacherClassService;
 import com.xk.service.TestPaperService;
 import com.xk.service.UserService;
@@ -87,6 +91,16 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      *用户的服务
      */
     private final UserService userService;
+
+    /**
+     * 角色服务
+     */
+    private final SysRoleService sysRoleService;
+
+    /**
+     * 用户角色对照服务
+     */
+    private final SysUserRoleService sysUserRoleService;
 
     /**
      * 老师班级对照服务
@@ -212,47 +226,88 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
 
     @Override
     public PageDTO<TestPaperPageVo> getTestPaperPage(TestPaperPageDto testPaperPageDto) {
-        LambdaQueryWrapper<TestPaper> paperWrapper = new LambdaQueryWrapper<>();
-        paperWrapper.lt(TestPaper::getEndTime, new Date());
-        if (QueryTestPaperRoleEnum.STUDENT.getValue() == testPaperPageDto.getRole()) {
-            // 学生只能看自己的试卷，用当前userId查询
-            paperWrapper.eq(TestPaper::getUserId, SecurityUtils.getUserId());
-        } else if (QueryTestPaperRoleEnum.TEACHER.getValue() == testPaperPageDto.getRole()) {
-            // 老师能看自己班级的所有学生的试卷，先查学生，再查试卷
-            LambdaQueryWrapper<TeacherClass> teacherWrapper = new LambdaQueryWrapper<>();
-            teacherWrapper.eq(TeacherClass::getUserId, SecurityUtils.getUserId());
-            List<TeacherClass> teacherClasses = teacherClassService.list(teacherWrapper);
-            if (CollUtil.isNotEmpty(teacherClasses)) {
-                List<Long> classIds = teacherClasses.stream().map(TeacherClass::getCollegeClassId).collect(Collectors.toList());
-                LambdaQueryWrapper<StudentClass> studentWrapper = new LambdaQueryWrapper<>();
-                studentWrapper.in(StudentClass::getCollegeClassId, classIds);
-                List<StudentClass> studentClasses = studentClassService.list(studentWrapper);
-                if (CollUtil.isNotEmpty(studentClasses)) {
-                    List<Long> studentIds = studentClasses.stream().map(StudentClass::getUserId).collect(Collectors.toList());
-                    paperWrapper.in(TestPaper::getUserId, studentIds);
-                }
-            }
-        } else if (QueryTestPaperRoleEnum.ADMIN.getValue() == testPaperPageDto.getRole()) {
-            // 管理员查所有的试卷，无条件
-        } else {
-            throw new ServiceException("非法的角色代码：" + testPaperPageDto.getRole());
+        // 查询登录用户拥有的橘色
+        List<SysRole> sysRoles = this.selectUserRoles();
+        // 分角色查询试卷
+        PageDTO<TestPaperPageVo> page = null;
+        if (hasRole(sysRoles, UserRoleEnum.ADMIN)) {
+            page = selectAdminTestPaperPage(testPaperPageDto);
+        } else if (hasRole(sysRoles, UserRoleEnum.TEACHER)) {
+            page = selectTeacherTestPaperPage(testPaperPageDto);
+        } else if (hasRole(sysRoles, UserRoleEnum.STUDNET)) {
+            page = selectStudentTestPaperPage(testPaperPageDto);
         }
+        return page;
+    }
 
+    /**
+     * 查询管理员试卷
+     * @param testPaperPageDto
+     * @return
+     */
+    private PageDTO<TestPaperPageVo> selectAdminTestPaperPage(TestPaperPageDto testPaperPageDto) {
+        // 管理员查所有的试卷，无条件
+        return selectTestPaperPage(new LambdaQueryWrapper<>(), testPaperPageDto);
+    }
+
+    /**
+     * 查询老师试卷
+     * @param testPaperPageDto
+     * @return
+     */
+    private PageDTO<TestPaperPageVo> selectTeacherTestPaperPage(TestPaperPageDto testPaperPageDto) {
+        // 老师能看自己班级的所有学生的试卷，先查学生，再查试卷
+        LambdaQueryWrapper<TestPaper> wrapper = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<TeacherClass> teacherWrapper = new LambdaQueryWrapper<>();
+        teacherWrapper.eq(TeacherClass::getUserId, SecurityUtils.getUserId());
+        List<TeacherClass> teacherClasses = teacherClassService.list(teacherWrapper);
+        if (CollUtil.isNotEmpty(teacherClasses)) {
+            List<Long> classIds = teacherClasses.stream().map(TeacherClass::getCollegeClassId).collect(Collectors.toList());
+            LambdaQueryWrapper<StudentClass> studentWrapper = new LambdaQueryWrapper<>();
+            studentWrapper.in(StudentClass::getCollegeClassId, classIds);
+            List<StudentClass> studentClasses = studentClassService.list(studentWrapper);
+            if (CollUtil.isNotEmpty(studentClasses)) {
+                List<Long> studentIds = studentClasses.stream().map(StudentClass::getUserId).collect(Collectors.toList());
+                wrapper.in(TestPaper::getUserId, studentIds);
+            }
+        }
+        return selectTestPaperPage(wrapper, testPaperPageDto);
+    }
+
+    /**
+     * 查询学生试卷
+     * @param testPaperPageDto
+     * @return
+     */
+    private PageDTO<TestPaperPageVo> selectStudentTestPaperPage(TestPaperPageDto testPaperPageDto) {
+        // 学生只能看自己的试卷，用当前userId查询
+        LambdaQueryWrapper<TestPaper> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(TestPaper::getUserId, SecurityUtils.getUserId());
+        return selectTestPaperPage(wrapper, testPaperPageDto);
+    }
+
+    /**
+     * 查询试卷
+     * @param wrapper
+     * @param testPaperPageDto
+     * @return
+     */
+    private PageDTO<TestPaperPageVo> selectTestPaperPage(LambdaQueryWrapper<TestPaper> wrapper, TestPaperPageDto testPaperPageDto) {
         // 带入页面入参查询条件查询
         if (testPaperPageDto.getYearTypeId() != null) {
-            paperWrapper.eq(TestPaper::getYearTypeId, testPaperPageDto.getYearTypeId());
+            wrapper.eq(TestPaper::getYearTypeId, testPaperPageDto.getYearTypeId());
         }
         if (StringUtils.isNotBlank(testPaperPageDto.getNickName())) {
-            paperWrapper.like(TestPaper::getNickName, "%" + testPaperPageDto.getNickName() + "%");
+            wrapper.like(TestPaper::getNickName, "%" + testPaperPageDto.getNickName() + "%");
         }
         if (StringUtils.isNotBlank(testPaperPageDto.getUserName())) {
-            paperWrapper.eq(TestPaper::getUserName, testPaperPageDto.getUserName());
+            wrapper.eq(TestPaper::getUserName, testPaperPageDto.getUserName());
         }
         if (testPaperPageDto.getIsPass() != null) {
-            paperWrapper.eq(TestPaper::getIsPass, testPaperPageDto.getIsPass());
+            wrapper.eq(TestPaper::getIsPass, testPaperPageDto.getIsPass());
         }
         Page<TestPaper> page = testPaperPageDto.toMpPageDefaultSortByCreateTimeDesc();
-        this.page(page, paperWrapper);
+        this.page(page, wrapper);
         if (CollUtil.isNotEmpty(page.getRecords())) {
             // 设置年名称
             Set<Long> yearIds = page.getRecords().stream().map(TestPaper::getYearTypeId).collect(Collectors.toSet());
@@ -268,6 +323,39 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         } else {
             return PageDTO.of(page, TestPaperPageVo.class);
         }
+    }
+
+    /**
+     * 判断是否有这个角色
+     * @param sysRoles
+     * @param userRole
+     * @return
+     */
+    private boolean hasRole(List<SysRole> sysRoles, UserRoleEnum userRole) {
+        if (CollUtil.isNotEmpty(sysRoles)) {
+            for (SysRole sysRole : sysRoles) {
+                if (userRole.getRoleKey().equals(sysRole.getRoleKey())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 查询当前登录用户拥有的角色列表
+     * @return
+     */
+    private List<SysRole> selectUserRoles() {
+        LambdaQueryWrapper<SysUserRole> userRoleWrapper = new LambdaQueryWrapper<>();
+        userRoleWrapper.eq(SysUserRole::getUserId, SecurityUtils.getUserId());
+        List<SysUserRole> sysUserRoles = sysUserRoleService.list(userRoleWrapper);
+        List<SysRole> sysRoles = null;
+        if (CollUtil.isNotEmpty(sysUserRoles)) {
+            Set<Long> roleIds = sysUserRoles.stream().map(SysUserRole::getRoleId).collect(Collectors.toSet());
+            sysRoles = sysRoleService.listByIds(roleIds);
+        }
+        return sysRoles;
     }
 
     /**

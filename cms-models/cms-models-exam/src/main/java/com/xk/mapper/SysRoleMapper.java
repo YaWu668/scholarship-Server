@@ -31,25 +31,17 @@
  *
  * Copyright version 2.0
  */
-package com.xk.enums;
+package com.xk.mapper;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.cms.system.api.domain.pojo.SysRole;
 
 /**
- * 查询试卷的角色枚举
+ * 角色mapper
  *
  * @author yi.yi
  * @date 2024.12.27
  */
-@Getter
-@AllArgsConstructor
-public enum QueryTestPaperRoleEnum {
-    STUDENT(1, "学生"),
-    TEACHER(2, "老师"),
-    ADMIN(3, "管理员");
-    // 值
-    private int value;
-    // 描述
-    private String description;
+public interface SysRoleMapper extends BaseMapper<SysRole> {
+
 }
