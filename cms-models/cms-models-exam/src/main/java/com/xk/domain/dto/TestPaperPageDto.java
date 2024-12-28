@@ -6,6 +6,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
+import javax.validation.constraints.NotNull;
+
 /**
  * 试卷表(TestPaper)分页查询DTO
  *
@@ -18,6 +20,9 @@ import lombok.experimental.Accessors;
 @NoArgsConstructor
 @Accessors(chain = true)
 public class TestPaperPageDto extends PageQuery {
+    //角色代码
+    @NotNull(message = "角色代码不能为空，1学生，2老师，3管理员")
+    private Integer role;
     //年度表的id
     private Long yearTypeId;
     //用户姓名
