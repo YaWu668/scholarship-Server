@@ -55,4 +55,18 @@ public enum UserRoleEnum {
     private String[] roleKeys;
     // 名称
     private String roleName;
+
+    /**
+     * 校验角色编码是否存在
+     * @param role
+     * @return
+     */
+    public static boolean isRoleExists(int role) {
+        for (UserRoleEnum roleEnum : UserRoleEnum.values()) {
+            if (roleEnum.getRole() == role) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

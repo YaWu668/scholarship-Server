@@ -1,6 +1,8 @@
 package com.xk.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.DateUnit;
+import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONArray;
@@ -16,9 +18,12 @@ import com.cms.system.api.domain.pojo.SysUserRole;
 import com.xk.config.ExamNacosConfig;
 import com.xk.domain.dto.AnswerSheetDto;
 import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.TestPaperDetailDto;
 import com.xk.domain.dto.TestPaperDto;
 import com.xk.domain.dto.TestPaperPageDto;
 import com.xk.domain.dto.Topic;
+import com.xk.domain.vo.AnswerSheetDetailVo;
+import com.xk.domain.vo.TestPaperDetailVo;
 import com.xk.domain.vo.TestPaperPageVo;
 import com.xk.domain.vo.TestPaperVo;
 import com.xk.entity.AnswerSheet;
@@ -155,7 +160,6 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
                 .setStudentAnswer(answerSheetDto.getStudentAnswer()));
     }
 
-    @SuppressWarnings("unchecked")
     @Override
     @Transactional
     public void submitTestPaper(TestPaperDto testPaperDto) {
@@ -179,15 +183,9 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         }
 
         // 查询答题卡
-        JSONObject jsonObject = JSONUtil.parseObj(testPaper.getAnswerSheetIds());
-        List<String> answerSheetIds = new ArrayList<>();
-        CollUtil.addAll(answerSheetIds, (List<String>) jsonObject.get("singleChoice"));
-        CollUtil.addAll(answerSheetIds, (List<String>) jsonObject.get("multipleChoice"));
-        CollUtil.addAll(answerSheetIds, (List<String>) jsonObject.get("ifQuestion"));
-        List<AnswerSheet> answerSheets = new ArrayList<>();
-        for (List<String> ids : CollUtil.split(answerSheetIds, 100)) {
-            // 分批查询，避免单次查询条件过多
-            CollUtil.addAll(answerSheets, answerSheetService.listByIds(ids));
+        List<AnswerSheet> answerSheets = selectAnswerSheetsOfTestPaper(testPaper.getAnswerSheetIds());
+        if (CollUtil.isEmpty(answerSheets)) {
+            throw new ServiceException("答题卡为空", 400);
         }
 
         // 计算单题得分
@@ -243,7 +241,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
 
     @Override
     public PageDTO<TestPaperPageVo> getTestPaperPage(TestPaperPageDto testPaperPageDto) {
-        // 查询登录用户拥有的橘色
+        // 查询登录用户拥有的角色
         List<SysRole> sysRoles = this.selectUserRoles();
         // 分角色查询试卷
         PageDTO<TestPaperPageVo> page;
@@ -254,9 +252,153 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         } else if (UserRoleEnum.STUDNET.getRole() == testPaperPageDto.getRole() && hasRole(sysRoles, UserRoleEnum.STUDNET)) {
             page = selectStudentTestPaperPage(testPaperPageDto);
         } else {
-            throw new ServiceException("无查阅试卷权限");
+            throw new ServiceException("无查阅试卷权限", 400);
         }
         return page;
+    }
+
+    @Override
+    public TestPaperDetailVo getTestPaperDetail(TestPaperDetailDto testPaperDetailDto) {
+        // 查询试卷
+        TestPaper testPaper = this.getById(testPaperDetailDto.getTestPaperId());
+        if (testPaper == null) {
+            throw new ServiceException("试卷不存在", 400);
+        }
+        if (testPaper.getBeginTime() == null || testPaper.getEndTime() == null) {
+            throw new ServiceException("考试起止时间为空", 400);
+        }
+        // 查询年度
+        YearType yearType = yearTypeService.getById(testPaper.getYearTypeId());
+        if (yearType == null) {
+            throw new ServiceException("考试年度不存在", 400);
+        }
+        // 校验查看试卷详情角色
+        checkPaperDetailRole(testPaperDetailDto.getRole(), testPaper);
+
+        TestPaperDetailVo testPaperDetailVo = BeanCopyUtils.copyBean(testPaper, TestPaperDetailVo.class);
+        testPaperDetailVo.setYearTypeName(yearType.getYearTypeName());
+        testPaperDetailVo.setDuration(DateUtil.between(testPaper.getBeginTime(), testPaper.getEndTime(), DateUnit.MINUTE));
+        // 设置各类题目数量
+        setQuestionTypeNum(testPaperDetailVo, testPaper);
+        // 设置各类题目分数占比
+        setQuestionTypePointPercent(testPaperDetailVo, testPaper);
+        // 查询并设置答题卡
+        setAnswerSheets(testPaperDetailVo, testPaper);
+        return testPaperDetailVo;
+    }
+
+    /**
+     * 查询并设置答题卡
+     * @param testPaperDetailVo
+     * @param testPaper
+     */
+    private void setAnswerSheets(TestPaperDetailVo testPaperDetailVo, TestPaper testPaper) {
+        List<AnswerSheet> answerSheets = selectAnswerSheetsOfTestPaper(testPaper.getAnswerSheetIds());
+        if (CollUtil.isEmpty(answerSheets)) {
+            throw new ServiceException("答题卡为空", 400);
+        }
+        for (AnswerSheet answerSheet : answerSheets) {
+            AnswerSheetDetailVo answerSheetDetailVo = BeanCopyUtils.copyBean(answerSheet, AnswerSheetDetailVo.class);
+            answerSheetDetailVo.setAnswerRight(StrUtil.equals(answerSheet.getCorrect(), answerSheet.getStudentAnswer()));
+            if (QuestionTypeEnum.SINGLE.getValue() == answerSheet.getQuestionType()) {
+                testPaperDetailVo.getSingleChoice().add(answerSheetDetailVo);
+            } else if (QuestionTypeEnum.MULTIPLE.getValue() == answerSheet.getQuestionType()) {
+                testPaperDetailVo.getMultipleChoice().add(answerSheetDetailVo);
+            } else if (QuestionTypeEnum.IF_QUESTION.getValue() == answerSheet.getQuestionType()) {
+                testPaperDetailVo.getIfQuestions().add(answerSheetDetailVo);
+            } else {
+                throw new ServiceException("答题卡问题类型不存在", 400);
+            }
+        }
+    }
+
+    /**
+     * 查询试卷中的答题卡集合
+     * @param answerSheetIds
+     * @return
+     */
+    @SuppressWarnings("unchecked")
+    private List<AnswerSheet> selectAnswerSheetsOfTestPaper(String answerSheetIds) {
+        JSONObject jsonObject = JSONUtil.parseObj(answerSheetIds);
+        List<String> ids = new ArrayList<>();
+        CollUtil.addAll(ids, (List<String>) jsonObject.get("singleChoice"));
+        CollUtil.addAll(ids, (List<String>) jsonObject.get("multipleChoice"));
+        CollUtil.addAll(ids, (List<String>) jsonObject.get("ifQuestions"));
+        List<AnswerSheet> answerSheets = new ArrayList<>();
+        for (List<String> splitList : CollUtil.split(ids, 100)) {
+            // 分批查询，避免单次查询条件过多
+            CollUtil.addAll(answerSheets, answerSheetService.listByIds(splitList));
+        }
+        return answerSheets;
+    }
+
+    /**
+     * 设置各类题目分数占比
+     * @param testPaperDetailVo
+     * @param testPaper
+     */
+    private void setQuestionTypePointPercent(TestPaperDetailVo testPaperDetailVo, TestPaper testPaper) {
+        JSONArray confiArr = JSONUtil.parseArray(testPaper.getConfig());
+        for (int i = 0; i < confiArr.size(); i++) {
+            JSONObject configObj = confiArr.getJSONObject(i);
+            if (configObj.containsKey(StrUtil.toString(QuestionTypeEnum.SINGLE.getValue()))) {
+                testPaperDetailVo.setSingleChoicePointPercent(configObj.getLong(StrUtil.toString(QuestionTypeEnum.SINGLE.getValue())));
+            } else if (configObj.containsKey(StrUtil.toString(QuestionTypeEnum.MULTIPLE.getValue()))) {
+                testPaperDetailVo.setMultipleChoicePointPercent(configObj.getLong(StrUtil.toString(QuestionTypeEnum.MULTIPLE.getValue())));
+            } else if (configObj.containsKey(StrUtil.toString(QuestionTypeEnum.IF_QUESTION.getValue()))) {
+                testPaperDetailVo.setIfQuestionPointPercent(configObj.getLong(StrUtil.toString(QuestionTypeEnum.IF_QUESTION.getValue())));
+            } else {
+                throw new ServiceException("试卷问题数量类型不存在", 400);
+            }
+        }
+    }
+
+    /**
+     * 设置各类题目数量
+     * @param testPaperDetailVo
+     * @param testPaper
+     */
+    private void setQuestionTypeNum(TestPaperDetailVo testPaperDetailVo, TestPaper testPaper) {
+        JSONArray typeNumArr = JSONUtil.parseArray(testPaper.getTypeNums());
+        for (int i = 0; i < typeNumArr.size(); i++) {
+            JSONObject typeNumObj = typeNumArr.getJSONObject(i);
+            if (typeNumObj.containsKey(StrUtil.toString(QuestionTypeEnum.SINGLE.getValue()))) {
+                testPaperDetailVo.setSingleChoiceNum(typeNumObj.getLong(StrUtil.toString(QuestionTypeEnum.SINGLE.getValue())));
+            } else if (typeNumObj.containsKey(StrUtil.toString(QuestionTypeEnum.MULTIPLE.getValue()))) {
+                testPaperDetailVo.setMultipleChoiceNum(typeNumObj.getLong(StrUtil.toString(QuestionTypeEnum.MULTIPLE.getValue())));
+            } else if (typeNumObj.containsKey(StrUtil.toString(QuestionTypeEnum.IF_QUESTION.getValue()))) {
+                testPaperDetailVo.setIfQuestionNum(typeNumObj.getLong(StrUtil.toString(QuestionTypeEnum.IF_QUESTION.getValue())));
+            } else {
+                throw new ServiceException("试卷问题数量类型不存在", 400);
+            }
+        }
+    }
+
+    /**
+     * 校验查看试卷详情角色
+     * @param role
+     * @param testPaper
+     */
+    private void checkPaperDetailRole(Integer role, TestPaper testPaper) {
+        // 校验用户是否拥有权限
+        List<SysRole> sysRoles = this.selectUserRoles();
+        if (!UserRoleEnum.isRoleExists(role)
+                || (UserRoleEnum.ADMIN.getRole() == role && !hasRole(sysRoles, UserRoleEnum.ADMIN))
+                || (UserRoleEnum.TEACHER.getRole() == role && !hasRole(sysRoles, UserRoleEnum.TEACHER))
+                || (UserRoleEnum.STUDNET.getRole() == role && !hasRole(sysRoles, UserRoleEnum.STUDNET))) {
+            throw new ServiceException("无查阅试卷详情权限", 400);
+        }
+        // 校验用户权限是否能查看当前试卷
+        if (UserRoleEnum.STUDNET.getRole() == role
+                && (SecurityUtils.getUserId() == null || !SecurityUtils.getUserId().equals(testPaper.getUserId()))) {
+            throw new ServiceException("学生不允许查看他人的试卷", 400);
+        }
+        if (UserRoleEnum.TEACHER.getRole() == role) {
+            List<Long> studentIds = selectStudentIdsOfTeacher(SecurityUtils.getUserId());
+            if (!CollUtil.contains(studentIds, testPaper.getUserId())) {
+                throw new ServiceException("老师不允许查看不属于自己班级的学生的试卷", 400);
+            }
+        }
     }
 
     /**
@@ -277,8 +419,22 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
     private PageDTO<TestPaperPageVo> selectTeacherTestPaperPage(TestPaperPageDto testPaperPageDto) {
         // 老师能看自己班级的所有学生的试卷，先查学生，再查试卷
         LambdaQueryWrapper<TestPaper> wrapper = new LambdaQueryWrapper<>();
+        List<Long> studentIds = selectStudentIdsOfTeacher(SecurityUtils.getUserId());
+        if (CollUtil.isNotEmpty(studentIds)) {
+            wrapper.in(TestPaper::getUserId, studentIds);
+            return selectTestPaperPage(wrapper, testPaperPageDto);
+        }
+        return PageDTO.empty(new Page<>());
+    }
+
+    /**
+     * 查询老师所有班上的所有学生的userId
+     * @param teacherUserId
+     * @return
+     */
+    private List<Long> selectStudentIdsOfTeacher(Long teacherUserId) {
         LambdaQueryWrapper<TeacherClass> teacherWrapper = new LambdaQueryWrapper<>();
-        teacherWrapper.eq(TeacherClass::getUserId, SecurityUtils.getUserId());
+        teacherWrapper.eq(TeacherClass::getUserId, teacherUserId);
         List<TeacherClass> teacherClasses = teacherClassService.list(teacherWrapper);
         if (CollUtil.isNotEmpty(teacherClasses)) {
             List<Long> classIds = teacherClasses.stream().map(TeacherClass::getCollegeClassId).collect(Collectors.toList());
@@ -286,12 +442,10 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             studentWrapper.in(StudentClass::getCollegeClassId, classIds);
             List<StudentClass> studentClasses = studentClassService.list(studentWrapper);
             if (CollUtil.isNotEmpty(studentClasses)) {
-                List<Long> studentIds = studentClasses.stream().map(StudentClass::getUserId).collect(Collectors.toList());
-                wrapper.in(TestPaper::getUserId, studentIds);
-                return selectTestPaperPage(wrapper, testPaperPageDto);
+                return studentClasses.stream().map(StudentClass::getUserId).collect(Collectors.toList());
             }
         }
-        return PageDTO.empty(new Page<>());
+        return new ArrayList<>();
     }
 
     /**

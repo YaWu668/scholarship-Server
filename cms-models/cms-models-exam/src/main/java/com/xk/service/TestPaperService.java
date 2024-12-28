@@ -3,8 +3,10 @@ package com.xk.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.domain.dto.AnswerSheetDto;
 import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.TestPaperDetailDto;
 import com.xk.domain.dto.TestPaperDto;
 import com.xk.domain.dto.TestPaperPageDto;
+import com.xk.domain.vo.TestPaperDetailVo;
 import com.xk.domain.vo.TestPaperPageVo;
 import com.xk.domain.vo.TestPaperVo;
 import com.xk.entity.TestPaper;
@@ -50,5 +52,13 @@ public interface TestPaperService extends IService<TestPaper> {
      * @return
      */
     PageDTO<TestPaperPageVo> getTestPaperPage(TestPaperPageDto testPaperPageDto);
+
+    /**
+     * 查询试卷详情
+     *
+     * @param testPaperDetailDto
+     * @return
+     */
+    TestPaperDetailVo getTestPaperDetail(TestPaperDetailDto testPaperDetailDto);
 }
 

@@ -37,7 +37,9 @@ import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.TestPaperDetailDto;
 import com.xk.domain.dto.TestPaperPageDto;
+import com.xk.domain.vo.TestPaperDetailVo;
 import com.xk.domain.vo.TestPaperPageVo;
 import com.xk.service.TestPaperService;
 import lombok.RequiredArgsConstructor;
@@ -67,5 +69,11 @@ public class PublicController {
     @Log(title = "分页查询试卷列表", businessType = BusinessType.OTHER)
     public Response<PageDTO<TestPaperPageVo>> getTestPaperPage(@RequestBody @Validated TestPaperPageDto testPaperPageDto){
         return Response.success(testPaperService.getTestPaperPage(testPaperPageDto));
+    }
+
+    @GetMapping("/getTestPaperDetail")
+    @Log(title = "查询试卷详情", businessType = BusinessType.OTHER)
+    public Response<TestPaperDetailVo> getTestPaperDetail(@RequestBody @Validated TestPaperDetailDto testPaperDetailDto){
+        return Response.success(testPaperService.getTestPaperDetail(testPaperDetailDto));
     }
 }
