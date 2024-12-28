@@ -1,5 +1,6 @@
 package com.xk.domain.vo;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.experimental.Accessors;
 
 import java.util.Date;
@@ -29,7 +30,9 @@ public class TestPaperPageVo {
     //是否合格, 1表示合格 0表示不合格 , -1表示未提交结算
     private Long isPass;
     //考试开始时间
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date beginTime;
     //考试结束时间, 提交试卷相差5秒也可以提交, 预防网络
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date endTime;
 }
