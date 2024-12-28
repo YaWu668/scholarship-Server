@@ -45,14 +45,14 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum UserRoleEnum {
-    STUDNET(1, "studnet", "学生"),
-    TEACHER(2, "teacher", "老师"),
-    ADMIN(3, "admin", "管理员");
+    STUDNET(1, new String[]{"studnet"}, "学生"),
+    TEACHER(2, new String[]{"teacher"}, "老师"),
+    ADMIN(3, new String[]{"admin", "quAdmin"}, "管理员");
 
     // 角色代码
     private int role;
     // 键
-    private String roleKey;
+    private String[] roleKeys;
     // 名称
     private String roleName;
 }

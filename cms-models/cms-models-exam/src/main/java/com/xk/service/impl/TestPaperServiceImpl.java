@@ -1,6 +1,7 @@
 package com.xk.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
@@ -421,7 +422,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
     private boolean hasRole(List<SysRole> sysRoles, UserRoleEnum userRole) {
         if (CollUtil.isNotEmpty(sysRoles)) {
             for (SysRole sysRole : sysRoles) {
-                if (userRole.getRoleKey().equals(sysRole.getRoleKey())) {
+                if (ArrayUtil.contains(userRole.getRoleKeys(), sysRole.getRoleKey())) {
                     return true;
                 }
             }
