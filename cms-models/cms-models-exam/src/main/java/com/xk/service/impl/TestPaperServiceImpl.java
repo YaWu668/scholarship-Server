@@ -287,9 +287,10 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             if (CollUtil.isNotEmpty(studentClasses)) {
                 List<Long> studentIds = studentClasses.stream().map(StudentClass::getUserId).collect(Collectors.toList());
                 wrapper.in(TestPaper::getUserId, studentIds);
+                return selectTestPaperPage(wrapper, testPaperPageDto);
             }
         }
-        return selectTestPaperPage(wrapper, testPaperPageDto);
+        return PageDTO.empty(new Page<>());
     }
 
     /**
@@ -319,7 +320,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             wrapper.like(TestPaper::getNickName, "%" + testPaperPageDto.getNickName() + "%");
         }
         if (StrUtil.isNotBlank(testPaperPageDto.getUserName())) {
-            wrapper.eq(TestPaper::getUserName, testPaperPageDto.getUserName());
+            wrapper.like(TestPaper::getUserName, "%" + testPaperPageDto.getUserName() + "%");
         }
         if (testPaperPageDto.getIsPass() != null) {
             wrapper.eq(TestPaper::getIsPass, testPaperPageDto.getIsPass());
