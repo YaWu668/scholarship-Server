@@ -1,10 +1,10 @@
 package com.xk.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
-import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -28,6 +28,7 @@ import com.xk.entity.TeacherClass;
 import com.xk.entity.TestPaper;
 import com.xk.entity.User;
 import com.xk.entity.YearType;
+import com.xk.enums.QuestionTypeEnum;
 import com.xk.enums.TestPaperIsPassEnum;
 import com.xk.enums.UserRoleEnum;
 import com.xk.mapper.TestPaperMapper;
@@ -44,7 +45,6 @@ import com.xk.service.YearTypeService;
 import com.xk.utils.BeanCopyUtils;
 import com.xk.utils.TaskContext;
 import lombok.RequiredArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -139,6 +139,8 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         if (calendar.getTime().after(testPaper.getEndTime())) {
             throw new ServiceException("考试已结束，无法提交答题卡",400);
         }
+        // 检查学生答案格式是否正确
+        checkAnswerFormat(answerSheetDto);
         // 更新答题卡答案
         answerSheetService.updateById(new AnswerSheet()
                 .setAnswerSheetId(answerSheetDto.getAnswerSheetId())
@@ -150,6 +152,9 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
     @Transactional
     public void submitTestPaper(TestPaperDto testPaperDto) {
         TestPaper testPaper = this.getById(testPaperDto.getTestPaperId());
+        if (testPaper == null) {
+            throw new ServiceException("试卷不存在");
+        }
         // 考试结束之后不允许提交试卷，但是允许延迟1分钟（但是自动交卷的定时任务任何时间都允许交卷）
         Calendar calendar = Calendar.getInstance();
         calendar.add(Calendar.MINUTE, -1);
@@ -162,11 +167,11 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         }
 
         // 查询答题卡
-        Map<String, Object> map = (Map<String, Object>) JSON.parse(testPaper.getAnswerSheetIds());
+        JSONObject jsonObject = JSONUtil.parseObj(testPaper.getAnswerSheetIds());
         List<String> answerSheetIds = new ArrayList<>();
-        CollUtil.addAll(answerSheetIds, (List<String>) map.get("singleChoice"));
-        CollUtil.addAll(answerSheetIds, (List<String>) map.get("multipleChoice"));
-        CollUtil.addAll(answerSheetIds, (List<String>) map.get("ifQuestion"));
+        CollUtil.addAll(answerSheetIds, (List<String>) jsonObject.get("singleChoice"));
+        CollUtil.addAll(answerSheetIds, (List<String>) jsonObject.get("multipleChoice"));
+        CollUtil.addAll(answerSheetIds, (List<String>) jsonObject.get("ifQuestion"));
         List<AnswerSheet> answerSheets = new ArrayList<>();
         for (List<String> ids : CollUtil.split(answerSheetIds, 100)) {
             // 分批查询，避免单次查询条件过多
@@ -188,7 +193,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         // 汇总答题卡得分
         Double finalScoreTotal = 0D;
         for (AnswerSheet answerSheet : answerSheets) {
-            if (StringUtils.equals(answerSheet.getStudentAnswer(), answerSheet.getCorrect())) {
+            if (StrUtil.equals(answerSheet.getStudentAnswer(), answerSheet.getCorrect())) {
                 finalScoreTotal += typeSingleScoreMap.get(answerSheet.getQuestionType());
             }
         }
@@ -299,10 +304,10 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         if (testPaperPageDto.getYearTypeId() != null) {
             wrapper.eq(TestPaper::getYearTypeId, testPaperPageDto.getYearTypeId());
         }
-        if (StringUtils.isNotBlank(testPaperPageDto.getNickName())) {
+        if (StrUtil.isNotBlank(testPaperPageDto.getNickName())) {
             wrapper.like(TestPaper::getNickName, "%" + testPaperPageDto.getNickName() + "%");
         }
-        if (StringUtils.isNotBlank(testPaperPageDto.getUserName())) {
+        if (StrUtil.isNotBlank(testPaperPageDto.getUserName())) {
             wrapper.eq(TestPaper::getUserName, testPaperPageDto.getUserName());
         }
         if (testPaperPageDto.getIsPass() != null) {
@@ -326,6 +331,48 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             return PageDTO.of(page, TestPaperPageVo.class);
         }
     }
+
+    /**
+     * 检查学生答案格式是否正确
+     * @param answerSheetDto
+     * @return
+     */
+    private void checkAnswerFormat(AnswerSheetDto answerSheetDto) {
+        AnswerSheet answerSheet = answerSheetService.getById(answerSheetDto.getAnswerSheetId());
+        if (answerSheet == null) {
+            throw new ServiceException("答题卡不存在");
+        }
+        Long questionType = answerSheet.getQuestionType();
+        JSONArray answerArr = parseAnswerArr(answerSheetDto.getStudentAnswer());
+        if (QuestionTypeEnum.SINGLE.getValue() == questionType && (answerArr == null || answerArr.size() != 1)) {
+            throw new ServiceException("单选题只能选择一个选项", 400);
+        }
+        if (QuestionTypeEnum.MULTIPLE.getValue() == questionType && (answerArr == null || answerArr.size() <= 0)) {
+            throw new ServiceException("多选题请至少选择一个选项", 400);
+        }
+        if (QuestionTypeEnum.IF_QUESTION.getValue() == questionType && (answerArr == null || answerArr.size() != 1)) {
+            throw new ServiceException("判断题答案不可为空", 400);
+        }
+        if (QuestionTypeEnum.SINGLE.getValue() != questionType
+                && QuestionTypeEnum.MULTIPLE.getValue() != questionType
+                && QuestionTypeEnum.IF_QUESTION.getValue() != questionType) {
+            throw new ServiceException("非法的问题类型" + questionType, 400);
+        }
+    }
+
+    /**
+     * 解析问题数组
+     * @param studentAnswer
+     * @return
+     */
+    private JSONArray parseAnswerArr(String studentAnswer) {
+        try {
+            return JSONUtil.parseArray(studentAnswer);
+        } catch (Exception e) {
+            throw new ServiceException("学生答案格式非法，选择题必须为json数组", 400);
+        }
+    }
+
 
     /**
      * 判断是否有这个角色
