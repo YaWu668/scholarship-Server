@@ -35,8 +35,8 @@ import com.xk.entity.TestPaper;
 import com.xk.entity.User;
 import com.xk.entity.YearType;
 import com.xk.enums.QuestionTypeEnum;
+import com.xk.enums.RoleEnum;
 import com.xk.enums.TestPaperIsPassEnum;
-import com.xk.enums.UserRoleEnum;
 import com.xk.mapper.TestPaperMapper;
 import com.xk.service.AnswerSheetService;
 import com.xk.service.ExamEligibilityService;
@@ -245,11 +245,11 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         List<SysRole> sysRoles = this.selectUserRoles();
         // 分角色查询试卷
         PageDTO<TestPaperPageVo> page;
-        if (UserRoleEnum.ADMIN.getRole() == testPaperPageDto.getRole() && hasRole(sysRoles, UserRoleEnum.ADMIN)) {
+        if (RoleEnum.ADMIN.getRole() == testPaperPageDto.getRole() && hasRole(sysRoles, RoleEnum.ADMIN)) {
             page = selectAdminTestPaperPage(testPaperPageDto);
-        } else if (UserRoleEnum.TEACHER.getRole() == testPaperPageDto.getRole() && hasRole(sysRoles, UserRoleEnum.TEACHER)) {
+        } else if (RoleEnum.TEACHER.getRole() == testPaperPageDto.getRole() && hasRole(sysRoles, RoleEnum.TEACHER)) {
             page = selectTeacherTestPaperPage(testPaperPageDto);
-        } else if (UserRoleEnum.STUDNET.getRole() == testPaperPageDto.getRole() && hasRole(sysRoles, UserRoleEnum.STUDNET)) {
+        } else if (RoleEnum.STUDNET.getRole() == testPaperPageDto.getRole() && hasRole(sysRoles, RoleEnum.STUDNET)) {
             page = selectStudentTestPaperPage(testPaperPageDto);
         } else {
             throw new ServiceException("无查阅试卷权限", 400);
@@ -382,18 +382,18 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
     private void checkPaperDetailRole(Integer role, TestPaper testPaper) {
         // 校验用户是否拥有权限
         List<SysRole> sysRoles = this.selectUserRoles();
-        if (!UserRoleEnum.isRoleExists(role)
-                || (UserRoleEnum.ADMIN.getRole() == role && !hasRole(sysRoles, UserRoleEnum.ADMIN))
-                || (UserRoleEnum.TEACHER.getRole() == role && !hasRole(sysRoles, UserRoleEnum.TEACHER))
-                || (UserRoleEnum.STUDNET.getRole() == role && !hasRole(sysRoles, UserRoleEnum.STUDNET))) {
+        if (!RoleEnum.isRoleExists(role)
+                || (RoleEnum.ADMIN.getRole() == role && !hasRole(sysRoles, RoleEnum.ADMIN))
+                || (RoleEnum.TEACHER.getRole() == role && !hasRole(sysRoles, RoleEnum.TEACHER))
+                || (RoleEnum.STUDNET.getRole() == role && !hasRole(sysRoles, RoleEnum.STUDNET))) {
             throw new ServiceException("无查阅试卷详情权限", 400);
         }
         // 校验用户权限是否能查看当前试卷
-        if (UserRoleEnum.STUDNET.getRole() == role
+        if (RoleEnum.STUDNET.getRole() == role
                 && (SecurityUtils.getUserId() == null || !SecurityUtils.getUserId().equals(testPaper.getUserId()))) {
             throw new ServiceException("学生不允许查看他人的试卷", 400);
         }
-        if (UserRoleEnum.TEACHER.getRole() == role) {
+        if (RoleEnum.TEACHER.getRole() == role) {
             List<Long> studentIds = selectStudentIdsOfTeacher(SecurityUtils.getUserId());
             if (!CollUtil.contains(studentIds, testPaper.getUserId())) {
                 throw new ServiceException("老师不允许查看不属于自己班级的学生的试卷", 400);
@@ -573,7 +573,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      * @param userRole
      * @return
      */
-    private boolean hasRole(List<SysRole> sysRoles, UserRoleEnum userRole) {
+    private boolean hasRole(List<SysRole> sysRoles, RoleEnum userRole) {
         if (CollUtil.isNotEmpty(sysRoles)) {
             for (SysRole sysRole : sysRoles) {
                 if (ArrayUtil.contains(userRole.getRoleKeys(), sysRole.getRoleKey())) {

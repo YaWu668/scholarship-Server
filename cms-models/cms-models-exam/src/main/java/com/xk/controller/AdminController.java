@@ -113,6 +113,7 @@ public class AdminController {
     @Log(title = "班级批量导入学生和老师", businessType = BusinessType.IMPORT)
     @PostMapping("/importTeacherStudent")
     public Response<Void> importTeacherStudent(@RequestBody MultipartFile file) {
+        collegeClassService.importTeacherStudent(file);
         return Response.success();
     }
 }

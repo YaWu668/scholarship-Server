@@ -7,6 +7,7 @@ import com.xk.domain.dto.CreateClassDto;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.entity.CollegeClass;
+import org.springframework.web.multipart.MultipartFile;
 
 
 /**
@@ -17,8 +18,19 @@ import com.xk.entity.CollegeClass;
  */
 public interface CollegeClassService extends IService<CollegeClass> {
 
+    /**
+     * 创建班级
+     * @param createClassDto
+     * @return
+     */
     Response createClass(CreateClassDto createClassDto);
 
     PageDTO<CollegeClassVo> exportClass(CollegeClassDto collegeClassDto);
+
+    /**
+     * 班级批量导入学生和老师
+     * @param file
+     */
+    void importTeacherStudent(MultipartFile file);
 }
 

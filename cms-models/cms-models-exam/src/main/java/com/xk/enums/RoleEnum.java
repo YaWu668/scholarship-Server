@@ -44,10 +44,10 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum UserRoleEnum {
-    STUDNET(1, new String[]{"studnet"}, "学生"),
-    TEACHER(2, new String[]{"teacher"}, "老师"),
-    ADMIN(3, new String[]{"admin", "quAdmin"}, "管理员");
+public enum RoleEnum {
+    STUDNET(1, new String[]{SysRoleEnum.STUDNET.getRoleKey()}, "学生"),
+    TEACHER(2, new String[]{SysRoleEnum.TEACHER.getRoleKey()}, "老师"),
+    ADMIN(3, new String[]{SysRoleEnum.ADMIN.getRoleKey(), SysRoleEnum.QU_ADMIN.getRoleKey()}, "管理员");
 
     // 角色代码
     private int role;
@@ -62,7 +62,7 @@ public enum UserRoleEnum {
      * @return
      */
     public static boolean isRoleExists(int role) {
-        for (UserRoleEnum roleEnum : UserRoleEnum.values()) {
+        for (RoleEnum roleEnum : RoleEnum.values()) {
             if (roleEnum.getRole() == role) {
                 return true;
             }
