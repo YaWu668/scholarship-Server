@@ -2,6 +2,7 @@ package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cms.common.core.web.domain.Response;
+import com.xk.domain.dto.BatchDeleteStudentTeacherDto;
 import com.xk.domain.dto.CollegeClassDto;
 import com.xk.domain.dto.CreateClassDto;
 import com.xk.domain.dto.PageDTO;
@@ -32,5 +33,11 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @param file
      */
     void importTeacherStudent(MultipartFile file);
+
+    /**
+     * 批量删除学生老师关系
+     * @param batchDeleteStudentTeacherDto
+     */
+    void batchDeleteTeacherStudent(BatchDeleteStudentTeacherDto batchDeleteStudentTeacherDto);
 }
 

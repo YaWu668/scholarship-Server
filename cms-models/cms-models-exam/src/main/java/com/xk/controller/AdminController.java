@@ -3,6 +3,7 @@ package com.xk.controller;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
+import com.xk.domain.dto.BatchDeleteStudentTeacherDto;
 import com.xk.domain.dto.CollegeClassDto;
 import com.xk.domain.dto.CreateClassDto;
 import com.xk.domain.dto.CreationTimeDto;
@@ -15,6 +16,7 @@ import com.xk.service.CollegeClassService;
 import com.xk.service.YearTypeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -114,6 +116,16 @@ public class AdminController {
     @PostMapping("/importTeacherStudent")
     public Response<Void> importTeacherStudent(@RequestBody MultipartFile file) {
         collegeClassService.importTeacherStudent(file);
+        return Response.success();
+    }
+
+    /**
+     * 批量班级删除学生或者老师
+     */
+    @Log(title = "批量班级删除学生或者老师", businessType = BusinessType.DELETE)
+    @DeleteMapping("/batchDeleteTeacherStudent")
+    public Response<Void> batchDeleteTeacherStudent(@Validated BatchDeleteStudentTeacherDto batchDeleteStudentTeacherDto) {
+        collegeClassService.batchDeleteTeacherStudent(batchDeleteStudentTeacherDto);
         return Response.success();
     }
 }

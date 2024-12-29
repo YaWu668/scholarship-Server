@@ -16,6 +16,7 @@ import com.cms.system.api.domain.pojo.SysRole;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.cms.system.api.domain.pojo.SysUserRole;
 import com.xk.constant.DictTypeConstant;
+import com.xk.domain.dto.BatchDeleteStudentTeacherDto;
 import com.xk.domain.dto.CollegeClassDto;
 import com.xk.domain.dto.CreateClassDto;
 import com.xk.domain.dto.PageDTO;
@@ -176,6 +177,26 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         }
         studentClassService.saveBatch(studentClasses);
         teacherClassService.saveBatch(teacherClasses);
+    }
+
+    @Override
+    public void batchDeleteTeacherStudent(BatchDeleteStudentTeacherDto deleteDto) {
+        if (!hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
+            throw new ServiceException("只有管理员拥有删除学生老师数据的权限", 400);
+        }
+        if (0 == deleteDto.getIsStudent()) {
+            LambdaQueryWrapper<StudentClass> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(StudentClass::getCollegeClassId, deleteDto.getCollegeClassId())
+                    .in(StudentClass::getUserId, deleteDto.getUserIds());
+            studentClassService.remove(wrapper);
+        } else if (1 == deleteDto.getIsStudent()) {
+            LambdaQueryWrapper<TeacherClass> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(TeacherClass::getCollegeClassId, deleteDto.getCollegeClassId())
+                    .in(TeacherClass::getUserId, deleteDto.getUserIds());
+            teacherClassService.remove(wrapper);
+        } else {
+            throw new ServiceException("是否为学生字段值只能为0或1", 400);
+        }
     }
 
     /**
