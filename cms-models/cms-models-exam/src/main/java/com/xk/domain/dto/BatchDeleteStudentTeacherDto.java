@@ -22,7 +22,7 @@ import java.util.List;
 @Accessors(chain = true)
 public class BatchDeleteStudentTeacherDto {
     //班级的id
-    @NotNull(message = "角班级的id不能为空")
+    @NotNull(message = "班级的id不能为空")
     private Long collegeClassId;
     //是否为学生
     @NotNull(message = "是否为学生不能为空，0学生，1老师")
