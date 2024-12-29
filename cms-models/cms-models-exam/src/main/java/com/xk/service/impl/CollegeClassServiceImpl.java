@@ -21,7 +21,9 @@ import com.xk.domain.dto.CollegeClassDto;
 import com.xk.domain.dto.CreateClassDto;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.dto.TeacherStudentDto;
+import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
+import com.xk.domain.vo.SysUserVo;
 import com.xk.entity.CollegeClass;
 import com.xk.entity.StudentClass;
 import com.xk.entity.TeacherClass;
@@ -43,6 +45,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -197,6 +200,61 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         } else {
             throw new ServiceException("是否为学生字段值只能为0或1", 400);
         }
+    }
+
+    @Override
+    public CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId) {
+        if (!hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
+            throw new ServiceException("只有管理员拥有查看班级数据的权限", 400);
+        }
+        CollegeClass collegeClass = this.getById(collegeClassId);
+        if (collegeClass == null) {
+            throw new ServiceException("班级不存在", 400);
+        }
+        List<SysUserVo> teacherVOs = selectTeacherVos(collegeClassId);
+        List<SysUserVo> studentVOs = selectStudentVos(collegeClassId);
+        CollegeClassDetailVo vo = new CollegeClassDetailVo();
+        vo.setCollegeClassId(collegeClassId);
+        vo.setCollegeName(collegeClass.getCollegeName());
+        vo.setTeachers(teacherVOs);
+        vo.setStudents(studentVOs);
+        return vo;
+    }
+
+    /**
+     * 查询学生列表
+     * @param collegeClassId
+     * @return
+     */
+    private List<SysUserVo> selectStudentVos(Long collegeClassId) {
+        LambdaQueryWrapper<StudentClass> studentWrapper = new LambdaQueryWrapper<>();
+        studentWrapper.eq(StudentClass::getCollegeClassId, collegeClassId);
+        List<StudentClass> studentClasses = studentClassService.list(studentWrapper);
+        if (CollUtil.isNotEmpty(studentClasses)) {
+            Set<Long> userIds = studentClasses.stream().map(StudentClass::getUserId).collect(Collectors.toSet());
+            List<SysUser> students = sysUserService.listByIds(userIds);
+            students.sort(Comparator.comparing(SysUser::getUserName));
+            return BeanCopyUtils.copyBeans(students, SysUserVo.class);
+        }
+        return new ArrayList<>();
+    }
+
+    /**
+     * 查询老师列表
+     * @param collegeClassId
+     * @return
+     */
+    private List<SysUserVo> selectTeacherVos(Long collegeClassId) {
+        LambdaQueryWrapper<TeacherClass> teacherWrapper = new LambdaQueryWrapper<>();
+        teacherWrapper.eq(TeacherClass::getCollegeClassId, collegeClassId);
+        List<TeacherClass> teacherClasses = teacherClassService.list(teacherWrapper);
+        if (CollUtil.isNotEmpty(teacherClasses)) {
+            Set<Long> userIds = teacherClasses.stream().map(TeacherClass::getUserId).collect(Collectors.toSet());
+            List<SysUser> teachers = sysUserService.listByIds(userIds);
+            teachers.sort(Comparator.comparing(SysUser::getUserName));
+            return BeanCopyUtils.copyBeans(teachers, SysUserVo.class);
+        }
+        return new ArrayList<>();
     }
 
     /**

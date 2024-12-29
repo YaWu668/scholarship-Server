@@ -2,6 +2,7 @@ package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.entity.QuestionBank;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -21,5 +22,11 @@ public interface QuestionBankService extends IService<QuestionBank> {
      * @return 随机题目列表
      */
    List<QuestionBank> getRandomQuestions(Long questionType, Long limit);
+
+    /**
+     * 批量导入题库
+     * @param file
+     */
+    void importQuestionBank(MultipartFile file);
 }
 

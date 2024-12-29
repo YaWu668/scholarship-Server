@@ -52,4 +52,18 @@ public enum QuestionTypeEnum {
     private long value;
     // 描述
     private String description;
+
+    /**
+     * 检查是否存在问题类型
+     * @param type
+     * @return
+     */
+    public static boolean hasType(long type){
+        for (QuestionTypeEnum e : QuestionTypeEnum.values()) {
+            if (e.getValue() == type) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

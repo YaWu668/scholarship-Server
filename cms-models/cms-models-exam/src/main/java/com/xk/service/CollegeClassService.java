@@ -6,6 +6,7 @@ import com.xk.domain.dto.BatchDeleteStudentTeacherDto;
 import com.xk.domain.dto.CollegeClassDto;
 import com.xk.domain.dto.CreateClassDto;
 import com.xk.domain.dto.PageDTO;
+import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.entity.CollegeClass;
 import org.springframework.web.multipart.MultipartFile;
@@ -39,5 +40,12 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @param batchDeleteStudentTeacherDto
      */
     void batchDeleteTeacherStudent(BatchDeleteStudentTeacherDto batchDeleteStudentTeacherDto);
+
+    /**
+     * 根据班级id返回老师的和学生列表
+     * @param collegeClassId
+     * @return
+     */
+    CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId);
 }
 

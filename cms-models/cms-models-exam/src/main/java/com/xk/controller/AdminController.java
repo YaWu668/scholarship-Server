@@ -10,9 +10,11 @@ import com.xk.domain.dto.CreationTimeDto;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.dto.QueryYearDto;
 import com.xk.domain.dto.UpdateYearDto;
+import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.YearTypeVo;
 import com.xk.service.CollegeClassService;
+import com.xk.service.QuestionBankService;
 import com.xk.service.YearTypeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,10 +26,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 
 @RestController
 @RequiredArgsConstructor
@@ -42,6 +46,11 @@ public class AdminController {
      * 年度服务
      */
     private final YearTypeService yearTypeService;
+
+    /**
+     * 题库服务
+     */
+    private final QuestionBankService questionBankService;
 
     /**
      * 创建班级
@@ -126,6 +135,25 @@ public class AdminController {
     @DeleteMapping("/batchDeleteTeacherStudent")
     public Response<Void> batchDeleteTeacherStudent(@Validated BatchDeleteStudentTeacherDto batchDeleteStudentTeacherDto) {
         collegeClassService.batchDeleteTeacherStudent(batchDeleteStudentTeacherDto);
+        return Response.success();
+    }
+
+    /**
+     * 根据班级id返回老师的和学生列表
+     */
+    @Log(title = "根据班级id返回老师的和学生列表", businessType = BusinessType.OTHER)
+    @GetMapping("/queryClassTeacherStudents")
+    public Response<CollegeClassDetailVo> queryClassTeacherStudents(@RequestParam @Validated @NotNull(message = "班级id不可为空") Long collegeClassId) {
+        return Response.success(collegeClassService.queryClassTeacherStudents(collegeClassId));
+    }
+
+    /**
+     * 批量导入题库
+     */
+    @Log(title = "批量导入题库", businessType = BusinessType.IMPORT)
+    @PostMapping("/importQuestionBank")
+    public Response<Void> importQuestionBank(@RequestBody MultipartFile file) {
+        questionBankService.importQuestionBank(file);
         return Response.success();
     }
 }
