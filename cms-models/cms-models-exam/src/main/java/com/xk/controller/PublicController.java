@@ -44,8 +44,7 @@ import com.xk.domain.vo.TestPaperPageVo;
 import com.xk.service.TestPaperService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -65,15 +64,15 @@ public class PublicController {
      */
     private final TestPaperService testPaperService;
 
-    @PostMapping("/getTestPaperPage")
+    @GetMapping("/getTestPaperPage")
     @Log(title = "分页查询试卷列表", businessType = BusinessType.OTHER)
-    public Response<PageDTO<TestPaperPageVo>> getTestPaperPage(@RequestBody @Validated TestPaperPageDto testPaperPageDto){
+    public Response<PageDTO<TestPaperPageVo>> getTestPaperPage(@Validated TestPaperPageDto testPaperPageDto){
         return Response.success(testPaperService.getTestPaperPage(testPaperPageDto));
     }
 
-    @PostMapping("/getTestPaperDetail")
+    @GetMapping("/getTestPaperDetail")
     @Log(title = "查询试卷详情", businessType = BusinessType.OTHER)
-    public Response<TestPaperDetailVo> getTestPaperDetail(@RequestBody @Validated TestPaperDetailDto testPaperDetailDto){
+    public Response<TestPaperDetailVo> getTestPaperDetail(@Validated TestPaperDetailDto testPaperDetailDto){
         return Response.success(testPaperService.getTestPaperDetail(testPaperDetailDto));
     }
 }
