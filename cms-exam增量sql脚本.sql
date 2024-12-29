@@ -1,1 +1,6 @@
 ALTER TABLE `cms-plus`.t_answer_sheet ADD question_type BIGINT NOT NULL COMMENT '问题类型';
+
+INSERT INTO sys_dict_type (dict_name,dict_type,status,create_by,create_time,update_by,update_time,remark) VALUES ('学院','qu_college','0','admin1','2024-12-15 23:53:12','',NULL,'');
+INSERT INTO sys_dict_data (dict_sort,dict_label,dict_value,dict_type,css_class,list_class,is_default,status,create_by,create_time,update_by,update_time,remark) VALUES (0,'一号学员','1','qu_college',NULL,'default','N','0','admin1',sysdate(),NULL,NULL,NULL);
+INSERT INTO sys_dict_data (dict_sort,dict_label,dict_value,dict_type,css_class,list_class,is_default,status,create_by,create_time,update_by,update_time,remark) VALUES (0,'二号学员','2','qu_college',NULL,'default','N','0','admin1',sysdate(),NULL,NULL,NULL);
+INSERT INTO sys_dict_data (dict_sort,dict_label,dict_value,dict_type,css_class,list_class,is_default,status,create_by,create_time,update_by,update_time,remark) VALUES (0,'三号学员','3','qu_college',NULL,'default','N','0','admin1',sysdate(),NULL,NULL,NULL);

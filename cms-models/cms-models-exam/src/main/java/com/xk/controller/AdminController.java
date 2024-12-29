@@ -3,14 +3,27 @@ package com.xk.controller;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
-import com.xk.domain.dto.*;
+import com.xk.domain.dto.CollegeClassDto;
+import com.xk.domain.dto.CreateClassDto;
+import com.xk.domain.dto.CreationTimeDto;
+import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.QueryYearDto;
+import com.xk.domain.dto.UpdateYearDto;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.YearTypeVo;
 import com.xk.service.CollegeClassService;
 import com.xk.service.YearTypeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.validation.Valid;
 
@@ -94,5 +107,12 @@ public class AdminController {
         return yearTypeService.removeById(yearTypeId)?Response.success("删除成功"):Response.error("删除失败");
     }
 
-
+    /**
+     * 班级批量导入学生和老师
+     */
+    @Log(title = "班级批量导入学生和老师", businessType = BusinessType.IMPORT)
+    @PostMapping("/importTeacherStudent")
+    public Response<Void> importTeacherStudent(@RequestBody MultipartFile file) {
+        return Response.success();
+    }
 }
