@@ -29,8 +29,14 @@ public class ExamEligibility  {
 
     //用户表的id
     private Long userId;
+    //用户账号, (学生就学号, 老师就是工号)
+    private String userName;
+    //用户姓名,学生姓名或者教师姓名
+    private String nickName;
     //年度表的id
     private Long yearTypeId;
+    //年度表的名字
+    private String yearTypeName;
     //创建时间
     @TableField(fill = FieldFill.INSERT)
     private Date createTime;

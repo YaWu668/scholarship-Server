@@ -1,39 +1,39 @@
-## Tomcat ,nacos拉取失败的默认配置端口
-#server:
-#  port: 10668
-#
-## Spring
-#spring:
-#  application:
-#    # 应用名称
-#    name: cms-exam
-#  profiles:
-#    # 环境配置
-#    active: quA
-#  cloud:
-#    nacos:
-#      # 服务注册、配置拉取地址
-#      server-addr: 10.8.0.99:8848
-##      server-addr: 192.168.137.220:8848
-#      #  服务发现中心
-#      discovery:
-#        namespace: quA
-#        group: cms-project
-#        username: stuentDev
-#        password: QuJi@21612002.
-#       # 配置中心
-#      config:
-#        namespace: quA
-#        group: cms-project
-#        # 配置文件格式
-#        file-extension: yml
-#        username: stuentDev
-#        password: QuJi@21612002.
-#        # 共享配置
-#        shared-configs:
-#          - data-id: applicationExam-quA.yml
-#            group: cms-project
-#            namespace: quA
+# Tomcat ,nacos拉取失败的默认配置端口
+server:
+  port: 10668
+
+# Spring
+spring:
+  application:
+    # 应用名称
+    name: cms-exam
+  profiles:
+    # 环境配置
+    active: quA
+  cloud:
+    nacos:
+      # 服务注册、配置拉取地址
+      server-addr: 172.20.0.7:8848
+#      server-addr: 192.168.137.220:8848
+      #  服务发现中心
+      discovery:
+        namespace: quA
+        group: cms-project
+        username: stuentDev
+        password: QuJi@21612002.
+       # 配置中心
+      config:
+        namespace: quA
+        group: cms-project
+        # 配置文件格式
+        file-extension: yml
+        username: stuentDev
+        password: QuJi@21612002.
+        # 共享配置
+        shared-configs:
+          - data-id: applicationExam-quA.yml
+            group: cms-project
+            namespace: quA
 
 
 
@@ -41,29 +41,29 @@
 
 
 ##################### JohnsonEEE的配置 #####################
-server:
-  port: 8080
-
-spring:
-  application:
-    name: cms-exam
-  profiles:
-    active: quA
-  cloud:
-    nacos:
-      server-addr: localhost:8848
-      discovery:
-        namespace: 0401922f-8c99-40f5-8efa-723f407b31a1
-        group: cms-project
-      config:
-        namespace: 0401922f-8c99-40f5-8efa-723f407b31a1
-        group: cms-project
-        file-extension: yml
-        shared-configs:
-          - data-id: applicationExam-quA.yml
-            group: cms-project
-
-
+#server:
+#  port: 8080
+#
+#spring:
+#  application:
+#    name: cms-exam
+#  profiles:
+#    active: quA
+#  cloud:
+#    nacos:
+#      server-addr: localhost:8848
+#      discovery:
+#        namespace: 0401922f-8c99-40f5-8efa-723f407b31a1
+#        group: cms-project
+#      config:
+#        namespace: 0401922f-8c99-40f5-8efa-723f407b31a1
+#        group: cms-project
+#        file-extension: yml
+#        shared-configs:
+#          - data-id: applicationExam-quA.yml
+#            group: cms-project
+#
+#
 
 
 #  autoconfigure:

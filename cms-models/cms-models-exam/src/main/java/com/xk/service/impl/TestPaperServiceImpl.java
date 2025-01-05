@@ -172,8 +172,8 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             throw new ServiceException("试卷不属于当前用户，无法提交试卷", 400);
         }
         // 考试结束之后不允许提交试卷，但是允许延迟1分钟（但是自动交卷的定时任务任何时间都允许交卷）
-        Calendar calendar = Calendar.getInstance();
-        calendar.add(Calendar.MINUTE, -1);
+        Calendar calendar = Calendar.getInstance(); // 获取当前时间
+        calendar.add(Calendar.MINUTE, -1); // 减去1分钟
         if (!TaskContext.isTaskContext() && calendar.getTime().after(testPaper.getEndTime())) {
             throw new ServiceException("考试已结束，无法提交试卷", 400);
         }
@@ -189,11 +189,11 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         }
 
         // 计算单题得分
-        Long totalPoints = examNacosConfig.getTotalPoints();
-        Long passTotal = examNacosConfig.getPassTotal();
-        Map<Long, Long> scorePersentage = examNacosConfig.getConfig();
-        Map<Long, Long> typeNums = examNacosConfig.getTypeNums();
-        Map<Long, Double> typeSingleScoreMap = new HashMap<>();
+        Long totalPoints = examNacosConfig.getTotalPoints();// 总分
+        Long passTotal = examNacosConfig.getPassTotal(); // 通过分数
+        Map<Long, Long> scorePersentage = examNacosConfig.getConfig(); // 题目类型分数占比
+        Map<Long, Long> typeNums = examNacosConfig.getTypeNums(); // 题目类型题数
+        Map<Long, Double> typeSingleScoreMap = new HashMap<>(); // 每种类型题目的单题分数
         for (Map.Entry<Long, Long> entry : typeNums.entrySet()) {
             // 计算每种类型题目的单题分数：单题得分 = (试卷总分 * 题目类型分数占比) / 题目类型题数
             Double singleScore = (totalPoints * scorePersentage.get(entry.getKey()) / 100D) / entry.getValue();

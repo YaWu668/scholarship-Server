@@ -3,17 +3,13 @@ package com.xk.controller;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
-import com.xk.domain.dto.BatchDeleteStudentTeacherDto;
-import com.xk.domain.dto.CollegeClassDto;
-import com.xk.domain.dto.CreateClassDto;
-import com.xk.domain.dto.CreationTimeDto;
-import com.xk.domain.dto.PageDTO;
-import com.xk.domain.dto.QueryYearDto;
-import com.xk.domain.dto.UpdateYearDto;
+import com.xk.domain.dto.*;
 import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
+import com.xk.domain.vo.ExamEligibilityVo;
 import com.xk.domain.vo.YearTypeVo;
 import com.xk.service.CollegeClassService;
+import com.xk.service.ExamEligibilityService;
 import com.xk.service.QuestionBankService;
 import com.xk.service.YearTypeService;
 import lombok.RequiredArgsConstructor;
@@ -51,6 +47,10 @@ public class AdminController {
      * 题库服务
      */
     private final QuestionBankService questionBankService;
+    /**
+     * 考试资格服务
+     */
+    private final ExamEligibilityService examEligibilityService;
 
     /**
      * 创建班级
@@ -155,5 +155,37 @@ public class AdminController {
     public Response<Void> importQuestionBank(@RequestBody MultipartFile file) {
         questionBankService.importQuestionBank(file);
         return Response.success();
+    }
+
+
+    /**
+     * 获取考试资格列表
+     * @param examEligibilityDto
+     * @return
+     */
+    @Log(title = "获取考试资格列表", businessType = BusinessType.OTHER)
+    @GetMapping("/getExamEligibilityList")
+    public Response<PageDTO<ExamEligibilityVo>> getExamEligibilityList( ExamEligibilityDto examEligibilityDto) {
+        return Response.success(examEligibilityService.getExamEligibilityList(examEligibilityDto));
+    }
+
+    /**
+     * 根据用id和年度id添加考试资格
+     * @param addExamEligibilityDto
+     * @return
+     */
+    @Log(title = "用户添加考试资格", businessType = BusinessType.INSERT)
+    @PostMapping("/addExamEligibility")
+    public Response addExamEligibility(@RequestBody @Valid AddExamEligibilityDto addExamEligibilityDto) {
+        return examEligibilityService.addExamEligibility(addExamEligibilityDto);
+    }
+
+    /**
+     * 考试资格id删除考试资格
+     */
+    @Log(title = "考试资格id删除考试资格", businessType = BusinessType.DELETE)
+    @DeleteMapping("/deleteExamEligibility/{examEligibilityId}")
+    public Response deleteExamEligibility(@PathVariable("examEligibilityId") Long examEligibilityId) {
+        return examEligibilityService.removeById(examEligibilityId)?Response.success("删除成功"):Response.error("删除失败");
     }
 }

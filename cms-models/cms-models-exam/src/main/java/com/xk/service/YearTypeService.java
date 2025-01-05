@@ -17,11 +17,19 @@ import com.xk.entity.YearType;
  * @since 2024-12-14 23:52:49
  */
 public interface YearTypeService extends IService<YearType> {
-
+    /**
+     * 创建年度
+     */
     Response createYear(CreationTimeDto creationTimeDto);
-
+    /**
+     * 返回年度列表
+     */
     PageDTO<YearTypeVo> queryYear(QueryYearDto queryYearDto);
-
+    /**
+     * 根据id年度修改
+     */
     Response updateYear(UpdateYearDto updateYearDto);
+
+
 }
 
