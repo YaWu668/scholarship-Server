@@ -264,6 +264,9 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         if (testPaper == null) {
             throw new ServiceException("试卷不存在", 400);
         }
+        if (-1L == testPaper.getIsPass()) {
+            throw new ServiceException("考试尚未结束", 400);
+        }
         if (testPaper.getBeginTime() == null || testPaper.getEndTime() == null) {
             throw new ServiceException("考试起止时间为空", 400);
         }
@@ -480,6 +483,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
         if (testPaperPageDto.getIsPass() != null) {
             wrapper.eq(TestPaper::getIsPass, testPaperPageDto.getIsPass());
         }
+        wrapper.ne(TestPaper::getIsPass, -1);
         Page<TestPaper> page = testPaperPageDto.toMpPageDefaultSortByCreateTimeDesc();
         this.page(page, wrapper);
         if (CollUtil.isNotEmpty(page.getRecords())) {
