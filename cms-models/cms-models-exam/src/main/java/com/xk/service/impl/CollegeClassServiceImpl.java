@@ -140,6 +140,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
+    @Transactional
     public void importTeacherStudent(MultipartFile file) {
         if (!hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有导入学生老师数据的权限", 400);
@@ -183,6 +184,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
+    @Transactional
     public void batchDeleteTeacherStudent(BatchDeleteStudentTeacherDto deleteDto) {
         if (!hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有删除学生老师数据的权限", 400);

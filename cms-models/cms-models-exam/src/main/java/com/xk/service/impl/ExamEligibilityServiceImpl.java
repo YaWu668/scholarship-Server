@@ -22,7 +22,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 考试资格表(ExamEligibility)表服务实现类
@@ -65,11 +68,16 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
         if (b) {
             return Response.success();
         }
-        return Response.error();
+        return Response.error("添加失败");
     }
 
     @Override
     public boolean addExamEligibility(Long yearTypeId, List<String> userNames) {
+        if (userNames == null || userNames.isEmpty()) {
+            throw new ServiceException("用户账号不能为空",400);
+        }
+        Set<String> UserNameSet = userNames.stream()
+                .collect(Collectors.toSet());
         //1.校验年度id
         if (yearTypeId == null) {
             throw new ServiceException("年度id不可以为null", 400);
@@ -78,7 +86,7 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
                 .eq(YearType::getYearTypeId, yearTypeId)
                 .list();
         if (list == null || list.size() <= 0) {
-            return false;
+            throw new ServiceException("年度不存在");
         }
         //2.校验学号是否存在
         userService.checkUserName(userNames);
@@ -88,6 +96,12 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
         List<User> users = userService.lambdaQuery()
                 .in(User::getUserName, userNames)
                 .list();
+        List<User> doesNotExistUserName = users.stream()
+                .filter(user -> !UserNameSet.contains(user.getUserName()))
+                .collect(Collectors.toList());
+        if (!doesNotExistUserName.isEmpty()){
+            throw new ServiceException("以下用户账号不存在: " + doesNotExistUserName.stream().map(User::getUserName).collect(Collectors.joining(", ")),400);
+        }
         //5.把用户信息和年度信息转为考试资格信息
         List<ExamEligibility> eligibilities = BeanCopyUtils.copyBeans(users, ExamEligibility.class);
         eligibilities.stream()
@@ -95,6 +109,20 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
                     e.setYearTypeId(yearType.getYearTypeId());
                     e.setYearTypeName(yearType.getYearTypeName());
                 });
+        //6.判断用户id和年度id是否重复
+        List<ExamEligibility> repeatList= this.lambdaQuery()
+                .in(ExamEligibility::getUserId, users.stream().map(User::getUserId).collect(Collectors.toList()))
+                .eq(ExamEligibility::getYearTypeId, yearTypeId)
+                .list();
+        if (repeatList.size() > 0) {
+            StringBuffer sb = new StringBuffer();
+            repeatList.forEach(e->{
+                // 账号:xxx 和 用户名:xxx
+                sb.append("账号:").append(e.getUserName()).append(" 和 用户名:").append(e.getNickName()).append(" \n");
+            });
+            throw new ServiceException("该年度下已存在该用户\n"+sb, 400);
+        }
+
         //6.写入数据库
         boolean b = this.saveBatch(eligibilities);
         if (b) {
