@@ -159,11 +159,9 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         // 查询班级
         List<CollegeClass> collegeClasses = selectCollegeClasses(tsDtos);
         Map<String, Long> collegeNameMap = collegeClasses.stream().collect(Collectors.toMap(CollegeClass::getCollegeName, CollegeClass::getCollegeClassId));
-        Map<Long, String> collegeIdMap = collegeClasses.stream().collect(Collectors.toMap(CollegeClass::getCollegeClassId, CollegeClass::getCollegeName));
         // 查询学生老师user数据
         List<SysUser> sysUsers = selectStuTeaUsers(tsDtos);
         Map<String, Long> userNameMap = sysUsers.stream().collect(Collectors.toMap(SysUser::getUserName, SysUser::getUserId));
-        Map<Long, String> userIdMap = sysUsers.stream().collect(Collectors.toMap(SysUser::getUserId, SysUser::getUserName));
         // 校验学生老师的userName存在与否，以及填写的姓名是否正确，以及学生、老师是否有对应的权限
         checkStudentTeacherRole(sysUsers, tsDtos);
         // 校验学生、老师班级对照表数据是否重复
