@@ -168,7 +168,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             throw new ServiceException("试卷不存在，无法提交试卷", 400);
         }
         // 检查当前答卷是否属于当前用户
-        if (!testPaper.getUserId().equals(SecurityUtils.getUserId())) {
+        if (!TaskContext.isTaskContext() && !testPaper.getUserId().equals(SecurityUtils.getUserId())) {
             throw new ServiceException("试卷不属于当前用户，无法提交试卷", 400);
         }
         // 考试结束之后不允许提交试卷，但是允许延迟1分钟（但是自动交卷的定时任务任何时间都允许交卷）
