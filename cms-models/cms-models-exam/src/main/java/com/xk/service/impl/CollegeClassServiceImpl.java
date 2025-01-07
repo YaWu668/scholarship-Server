@@ -153,6 +153,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         if (CollUtil.isEmpty(tsDtos)) {
             throw new ServiceException("excel数据不可为空", 400);
         }
+        // 校验每一行数据是否有字段缺失，缺少则需要提示具体哪一行，缺了什么字段
+        checkEachRowFieldMissing(tsDtos);
         // 查询班级
         List<CollegeClass> collegeClasses = selectCollegeClasses(tsDtos);
         Map<String, Long> collegeNameMap = collegeClasses.stream().collect(Collectors.toMap(CollegeClass::getCollegeName, CollegeClass::getCollegeClassId));
@@ -164,22 +166,11 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         // 校验学生老师的userName存在与否，以及填写的姓名是否正确，以及学生、老师是否有对应的权限
         checkStudentTeacherRole(sysUsers, tsDtos);
         // 校验学生、老师班级对照表数据是否重复
-        checkStudentTeacherDuplicate(collegeNameMap, collegeIdMap, userNameMap, userIdMap, tsDtos);
+        checkDuplicate(tsDtos);
         // 校验学生只能绑定一个班级
-        checkStudentInOneClass(userNameMap, userIdMap, tsDtos);
+        checkStudentInOneClass(collegeNameMap, userNameMap, tsDtos);
         // 写入学生、老师班级对照表
-        List<StudentClass> studentClasses = new ArrayList<>();
-        List<TeacherClass> teacherClasses = new ArrayList<>();
-        for (TeacherStudentDto tsDto : tsDtos) {
-            studentClasses.add(new StudentClass()
-                    .setCollegeClassId(collegeNameMap.get(tsDto.getCollegeName()))
-                    .setUserId(userNameMap.get(tsDto.getStudentUserName())));
-            teacherClasses.add(new TeacherClass()
-                    .setCollegeClassId(collegeNameMap.get(tsDto.getCollegeName()))
-                    .setUserId(userNameMap.get(tsDto.getTeacherUserName())));
-        }
-        studentClassService.saveBatch(studentClasses);
-        teacherClassService.saveBatch(teacherClasses);
+        saveStudentTeacherClass(tsDtos, collegeNameMap, userNameMap);
     }
 
     @Override
@@ -222,6 +213,50 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     /**
+     * 保存学生班级，老师班级对照数据
+     *
+     * @param tsDtos
+     * @param collegeNameMap
+     * @param userNameMap
+     */
+    private void saveStudentTeacherClass(List<TeacherStudentDto> tsDtos, Map<String, Long> collegeNameMap, Map<String, Long> userNameMap) {
+        // 构建对象集合
+        List<StudentClass> studentClasses = new ArrayList<>();
+        List<TeacherClass> teacherClasses = new ArrayList<>();
+        for (TeacherStudentDto tsDto : tsDtos) {
+            studentClasses.add(new StudentClass()
+                    .setCollegeClassId(collegeNameMap.get(tsDto.getCollegeName()))
+                    .setUserId(userNameMap.get(tsDto.getStudentUserName())));
+            teacherClasses.add(new TeacherClass()
+                    .setCollegeClassId(collegeNameMap.get(tsDto.getCollegeName()))
+                    .setUserId(userNameMap.get(tsDto.getTeacherUserName())));
+        }
+
+        // 查询是否有已经存在的学生-班级对照数据
+        LambdaQueryWrapper<StudentClass> scWrapper = new LambdaQueryWrapper<>();
+        for (StudentClass studentClass : studentClasses) {
+            scWrapper.or(w -> w.eq(StudentClass::getUserId, studentClass.getUserId())
+                    .eq(StudentClass::getCollegeClassId, studentClass.getCollegeClassId()));
+        }
+        List<StudentClass> existStudents = studentClassService.list(scWrapper);
+        // 查询是否有已经存在的老师-班级对照数据
+        LambdaQueryWrapper<TeacherClass> tcWrapper = new LambdaQueryWrapper<>();
+        for (TeacherClass teacherClass : teacherClasses) {
+            tcWrapper.or(w -> w.eq(TeacherClass::getUserId, teacherClass.getUserId())
+                    .eq(TeacherClass::getCollegeClassId, teacherClass.getCollegeClassId()));
+        }
+        List<TeacherClass> existTeachers = teacherClassService.list(tcWrapper);
+
+        // 只保存还没有保存过的数据
+        List<StudentClass> toSaveStudents = studentClasses.stream()
+                .filter(sc -> !CollUtil.contains(existStudents, sc)).collect(Collectors.toList());
+        studentClassService.saveBatch(toSaveStudents);
+        List<TeacherClass> toSaveTeachers = teacherClasses.stream()
+                .filter(tc -> !CollUtil.contains(existTeachers, tc)).collect(Collectors.toList());
+        teacherClassService.saveBatch(toSaveTeachers);
+    }
+
+    /**
      * 查询学生列表
      * @param collegeClassId
      * @return
@@ -258,92 +293,131 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     /**
-     * 校验学生只能绑定一个班级
-     * @param userMap
-     * @param userIdMap
+     * 校验每一行数据是否有字段缺失
      * @param tsDtos
      */
-    private void checkStudentInOneClass(Map<String, Long> userMap, Map<Long, String> userIdMap, List<TeacherStudentDto> tsDtos) {
-        // 校验文件中学号不能重复
-        Set<String> msgStudent = new HashSet<>();
-        Set<String> dupStudent = new HashSet<>();
-        for (TeacherStudentDto tsDto : tsDtos) {
-            if (dupStudent.contains(tsDto.getStudentUserName())) {
-                msgStudent.add(tsDto.getStudentUserName());
+    private void checkEachRowFieldMissing(List<TeacherStudentDto> tsDtos) {
+        List<String> missingMsgs = new ArrayList<>();
+        for (int i = 0; i < tsDtos.size(); i++) {
+            // 先收集单行内确实字段的信息
+            List<String> rowMsgs = new ArrayList<>();
+            TeacherStudentDto dto = tsDtos.get(i);
+            if (StrUtil.isBlank(dto.getCollegeName())) {
+                rowMsgs.add("班级名称");
             }
-            dupStudent.add(tsDto.getStudentUserName());
+            if (StrUtil.isBlank(dto.getStudentUserName())) {
+                rowMsgs.add("学生账号（学号）");
+            }
+            if (StrUtil.isBlank(dto.getStudentNickName())) {
+                rowMsgs.add("学生姓名");
+            }
+            if (StrUtil.isBlank(dto.getTeacherUserName())) {
+                rowMsgs.add("老师账号（工号）");
+            }
+            if (StrUtil.isBlank(dto.getTeacherNickName())) {
+                rowMsgs.add("老师姓名");
+            }
+            if (CollUtil.isNotEmpty(rowMsgs)) {
+                // 由于excel第一行是标题，且循环计数从0开始，所以对应excel的行号应该是i+2
+                missingMsgs.add("第" + (i + 2) + "行的" + StrUtil.join("、", rowMsgs));
+            }
         }
-        if (CollUtil.isNotEmpty(msgStudent)) {
-            throw new ServiceException("一个学生不能绑定在多个班级中，学号：" + StrUtil.join(",", msgStudent), 400);
-        }
-
-        // 校验数据库中学号是否已经绑定了班级了
-        Set<Long> stuUserIds = tsDtos.stream().map(t -> userMap.get(t.getStudentUserName())).collect(Collectors.toSet());
-        LambdaQueryWrapper<StudentClass> wrapper = new LambdaQueryWrapper<>();
-        wrapper.in(StudentClass::getUserId, stuUserIds);
-        List<StudentClass> studentClasses = studentClassService.list(wrapper);
-        if (CollUtil.isNotEmpty(studentClasses)) {
-            Set<String> dupStuNames = studentClasses.stream().map(t -> userIdMap.get(t.getUserId())).collect(Collectors.toSet());
-            throw new ServiceException("以下学生已经绑定过班级了，学号：" + StrUtil.join(",", dupStuNames), 400);
+        if (CollUtil.isNotEmpty(missingMsgs)) {
+            // 最后拼接所有行缺失字段信息
+            throw new ServiceException("Excel缺失了一些字段：" + StrUtil.join("，", missingMsgs), 400);
         }
     }
 
     /**
-     * 校验学生、老师班级对照表数据是否重复
-     * @param collegeMap
-     * @param collegeIdMap
-     * @param userMap
-     * @param userIdMap
+     * 校验学生只能绑定一个班级
+     * @param collegeNameMap
+     * @param userNameMap userName-userId
      * @param tsDtos
      */
-    private void checkStudentTeacherDuplicate(Map<String, Long> collegeMap, Map<Long, String> collegeIdMap,
-            Map<String, Long> userMap, Map<Long, String> userIdMap, List<TeacherStudentDto> tsDtos) {
-        // 文件中的班级-老师-学生关系不能重复
-        Set<String> msgkeys = new HashSet<>();
+    private void checkStudentInOneClass(Map<String, Long> collegeNameMap, Map<String, Long> userNameMap, List<TeacherStudentDto> tsDtos) {
+        // 校验文件中的学生只能在一个班级里
+        List<String> msg = new ArrayList<>();
+        Set<String> dupStudent = new HashSet<>();
+        for (int i = 0; i < tsDtos.size(); i++) {
+            TeacherStudentDto dto = tsDtos.get(i);
+            if (dupStudent.contains(dto.getStudentUserName())) {
+                msg.add("第" + (i + 2) + "行学生(" + dto.getStudentUserName() + ")");
+            }
+            dupStudent.add(dto.getStudentUserName());
+        }
+        if (CollUtil.isNotEmpty(msg)) {
+            throw new ServiceException("excel中学生不允许绑定多个班级：" + StrUtil.join(",", msg), 400);
+        }
+
+        // 校验学生是否在数据库中已绑定了其他班级
+        LambdaQueryWrapper<StudentClass> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(StudentClass::getUserId, tsDtos.stream().map(t -> userNameMap.get(t.getStudentUserName())).collect(Collectors.toSet()));
+        List<StudentClass> studentClasses = studentClassService.list(wrapper);
+        for (int i = 0; i < tsDtos.size(); i++) {
+            TeacherStudentDto dto = tsDtos.get(i);
+            for (StudentClass existData : studentClasses) {
+                // 同一个userId，不同的collegeClassId，就表示绑定过其他班级了
+                if (existData.getUserId().equals(userNameMap.get(dto.getStudentUserName()))
+                        && !existData.getCollegeClassId().equals(collegeNameMap.get(dto.getCollegeName()))) {
+                    msg.add("第" + (i + 2) + "行学生(" + dto.getStudentUserName() + ")");
+                    break;
+                }
+            }
+        }
+        if (CollUtil.isNotEmpty(msg)) {
+            throw new ServiceException("以下学生已绑定过其他班级，不允许重复绑定：" + StrUtil.join(",", msg), 400);
+        }
+    }
+
+    /**
+     * 校验数据是否重复
+     * @param tsDtos
+     */
+    private void checkDuplicate(List<TeacherStudentDto> tsDtos) {
+        // excel文件中的班级-老师-学生关系不能重复
+        List<String> msgkeys = new ArrayList<>();
         Set<String> dupKeys = new HashSet<>();
-        for (TeacherStudentDto tsDto : tsDtos) {
-            String dupKey = StrUtil.join("-", tsDto.getCollegeName(), tsDto.getTeacherUserName(), tsDto.getStudentUserName());
+        for (int i = 0; i < tsDtos.size(); i++) {
+            TeacherStudentDto dto = tsDtos.get(i);
+            String dupKey = StrUtil.join("-", dto.getCollegeName(), dto.getTeacherUserName(), dto.getStudentUserName());
             if (dupKeys.contains(dupKey)) {
-                msgkeys.add(dupKey);
+                msgkeys.add("第" + (i + 2) + "行");
             }
             dupKeys.add(dupKey);
         }
         if (CollUtil.isNotEmpty(msgkeys)) {
-            throw new ServiceException("文件中存在重复的班级-老师-学生关系：" + StrUtil.join("，", msgkeys), 400);
+            throw new ServiceException("excel文件中存在重复的班级-老师-学生关系数据：" + StrUtil.join("，", msgkeys), 400);
         }
+    }
 
-        // 校验数据库中已存在的老师、学生班级对照数据
-        Map<Long, Set<Long>> classStudentIdMap = new HashMap<>();
-        Map<Long, Set<Long>> classTeacherIdMap = new HashMap<>();
-        for (TeacherStudentDto tsDto : tsDtos) {
-            Set<Long> stuIds = classStudentIdMap.computeIfAbsent(collegeMap.get(tsDto.getCollegeName()), k -> new HashSet<>());
-            stuIds.add(userMap.get(tsDto.getStudentUserName()));
-            Set<Long> teaIds = classTeacherIdMap.computeIfAbsent(collegeMap.get(tsDto.getCollegeName()), k -> new HashSet<>());
-            teaIds.add(userMap.get(tsDto.getTeacherUserName()));
-        }
-        for (Map.Entry<Long, Set<Long>> entry : classStudentIdMap.entrySet()) {
-            LambdaQueryWrapper<StudentClass> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(StudentClass::getCollegeClassId, entry.getKey())
-                    .in(StudentClass::getUserId, entry.getValue());
-            List<StudentClass> list = studentClassService.list(wrapper);
-            if (CollUtil.isNotEmpty(list)) {
-                String dupMsg = StrUtil.join("，",
-                        list.stream().map(t -> "班级:" + collegeIdMap.get(t.getCollegeClassId())
-                                + "-学生学号:" + userIdMap.get(t.getUserId())).collect(Collectors.toSet()));
-                throw new ServiceException("存在重复的学生-班级已绑定数据：" + dupMsg, 400);
+    /**
+     * 校验学生、老师是否有对应的权限
+     * @param sysUsers
+     * @param tsDtos
+     */
+    private void checkStudentTeacherRole(List<SysUser> sysUsers, List<TeacherStudentDto> tsDtos) {
+        Map<Long, Set<String>> userRoleKeyMap = this.selectUserRoleKeys(sysUsers.stream()
+                .map(SysUser::getUserId).collect(Collectors.toSet()));
+        Map<String, SysUser> userNameMap = sysUsers.stream().collect(Collectors.toMap(SysUser::getUserName, Function.identity()));
+
+        // 逐行校验excel的学生和老师是否有对应的权限
+        List<String> noRoleMsgs = new ArrayList<>();
+        for (int i = 0; i < tsDtos.size(); i++) {
+            TeacherStudentDto dto = tsDtos.get(i);
+            SysUser student = userNameMap.get(dto.getStudentUserName());
+            if (userRoleKeyMap.get(student.getUserId()) == null
+                    || !userRoleKeyMap.get(student.getUserId()).contains(SysRoleEnum.STUDNET.getRoleKey())) {
+                noRoleMsgs.add("第" + (i + 2) + "行的学生(" + dto.getStudentUserName() + ")没有学生权限");
+            }
+            SysUser teacher = userNameMap.get(dto.getTeacherUserName());
+            if (userRoleKeyMap.get(teacher.getUserId()) == null
+                    || !userRoleKeyMap.get(teacher.getUserId()).contains(SysRoleEnum.TEACHER.getRoleKey())) {
+                noRoleMsgs.add("第" + (i + 2) + "行的老师(" + dto.getTeacherUserName() + ")没有老师权限");
             }
         }
-        for (Map.Entry<Long, Set<Long>> entry : classTeacherIdMap.entrySet()) {
-            LambdaQueryWrapper<TeacherClass> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(TeacherClass::getCollegeClassId, entry.getKey())
-                    .in(TeacherClass::getUserId, entry.getValue());
-            List<TeacherClass> list = teacherClassService.list(wrapper);
-            if (CollUtil.isNotEmpty(list)) {
-                String dupMsg = StrUtil.join("，",
-                        list.stream().map(t -> "班级id:" + collegeIdMap.get(t.getCollegeClassId())
-                                + "-老师工号:" + userIdMap.get(t.getUserId())).collect(Collectors.toSet()));
-                throw new ServiceException("存在重复的老师-班级已绑定数据：" + dupMsg, 400);
-            }
+        // 没有权限的信息拼接报错
+        if (CollUtil.isNotEmpty(noRoleMsgs)) {
+            throw new ServiceException("上传的人员无对应权限：" + StrUtil.join("，", noRoleMsgs), 400);
         }
     }
 
@@ -404,38 +478,6 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             throw new ServiceException("老师姓名填写错误，工号：" + StrUtil.join("，", wrongTesUserNames), 400);
         }
         return sysUsers;
-    }
-
-    /**
-     * 校验学生、老师是否有对应的权限
-     * @param sysUsers
-     * @param tsDtos
-     */
-    private void checkStudentTeacherRole(List<SysUser> sysUsers, List<TeacherStudentDto> tsDtos) {
-        Map<Long, Set<String>> userRoleKeyMap = this.selectUserRoleKeys(sysUsers.stream()
-                .map(SysUser::getUserId).collect(Collectors.toSet()));
-        Map<String, SysUser> userNameMap = sysUsers.stream().collect(Collectors.toMap(SysUser::getUserName, Function.identity()));
-
-        Set<String> noRoleStuUserNames = new HashSet<>();
-        Set<String> noRoleTesUserNames = new HashSet<>();
-        for (TeacherStudentDto tsDto : tsDtos) {
-            SysUser student = userNameMap.get(tsDto.getStudentUserName());
-            if (userRoleKeyMap.get(student.getUserId()) == null
-                    || !userRoleKeyMap.get(student.getUserId()).contains(SysRoleEnum.STUDNET.getRoleKey())) {
-                noRoleStuUserNames.add(tsDto.getStudentUserName());
-            }
-            SysUser teacher = userNameMap.get(tsDto.getTeacherUserName());
-            if (userRoleKeyMap.get(teacher.getUserId()) == null
-                    || !userRoleKeyMap.get(teacher.getUserId()).contains(SysRoleEnum.TEACHER.getRoleKey())) {
-                noRoleTesUserNames.add(tsDto.getTeacherUserName());
-            }
-        }
-        if (CollUtil.isNotEmpty(noRoleStuUserNames)) {
-            throw new ServiceException("以下学生没有学生权限，学号：" + StrUtil.join("，", noRoleStuUserNames), 400);
-        }
-        if (CollUtil.isNotEmpty(noRoleTesUserNames)) {
-            throw new ServiceException("以下老师没有老师权限，工号：" + StrUtil.join("，", noRoleTesUserNames), 400);
-        }
     }
 
     /**
