@@ -141,7 +141,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     @Override
     @Transactional
-    public void importTeacherStudent(MultipartFile file) {
+    public String importTeacherStudent(MultipartFile file) {
         if (!hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有导入学生老师数据的权限", 400);
         }
@@ -169,21 +169,39 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         // 校验学生只能绑定一个班级
         checkStudentInOneClass(collegeNameMap, userNameMap, tsDtos);
         // 写入学生、老师班级对照表
-        saveStudentTeacherClass(tsDtos, collegeNameMap, userNameMap);
+        return saveStudentTeacherClass(tsDtos, collegeNameMap, userNameMap);
     }
 
     @Override
     @Transactional
     public void batchDeleteTeacherStudent(BatchDeleteStudentTeacherDto deleteDto) {
+        if (deleteDto == null) {
+            throw new ServiceException("请求数据不可为空", 400);
+        }
+        if (CollUtil.isEmpty(deleteDto.getUserIds())) {
+            throw new ServiceException("userId不可为空", 400);
+        }
+        if (deleteDto.getCollegeClassId() == null) {
+            throw new ServiceException("班级id不可为空", 400);
+        }
+        if (deleteDto.getIsStudent() == null) {
+            throw new ServiceException("是否为学生标识不可为空", 400);
+        }
         if (!hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有删除学生老师数据的权限", 400);
         }
         if (0 == deleteDto.getIsStudent()) {
+            // 检查不存在的学生userId
+            checkNotExistStudentIds(deleteDto.getCollegeClassId(), deleteDto.getUserIds());
+            // 删除
             LambdaQueryWrapper<StudentClass> wrapper = new LambdaQueryWrapper<>();
             wrapper.eq(StudentClass::getCollegeClassId, deleteDto.getCollegeClassId())
                     .in(StudentClass::getUserId, deleteDto.getUserIds());
             studentClassService.remove(wrapper);
         } else if (1 == deleteDto.getIsStudent()) {
+            // 检查不存在的老师userId
+            checkNotExistTeacherIds(deleteDto.getCollegeClassId(), deleteDto.getUserIds());
+            // 删除
             LambdaQueryWrapper<TeacherClass> wrapper = new LambdaQueryWrapper<>();
             wrapper.eq(TeacherClass::getCollegeClassId, deleteDto.getCollegeClassId())
                     .in(TeacherClass::getUserId, deleteDto.getUserIds());
@@ -213,13 +231,57 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     /**
+     * 检查不存在的学生userId
+     * @param collegeClassId
+     * @param userIds
+     */
+    private void checkNotExistStudentIds(Long collegeClassId, List<Long> userIds) {
+        LambdaQueryWrapper<StudentClass> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(StudentClass::getCollegeClassId, collegeClassId)
+                .in(StudentClass::getUserId, userIds);
+        List<StudentClass> list = studentClassService.list(wrapper);
+        Set<Long> existUserIds = list.stream().map(StudentClass::getUserId).collect(Collectors.toSet());
+        List<Long> notExistUserIds = new ArrayList<>();
+        for (Long userId : userIds) {
+            if (!existUserIds.contains(userId)) {
+                notExistUserIds.add(userId);
+            }
+        }
+        if (CollUtil.isNotEmpty(notExistUserIds)) {
+            throw new ServiceException("以下学生id不存在，无法删除：" + StrUtil.join("，", notExistUserIds), 400);
+        }
+    }
+
+    /**
+     * 检查不存在的老师userId
+     * @param collegeClassId
+     * @param userIds
+     */
+    private void checkNotExistTeacherIds(Long collegeClassId, List<Long> userIds) {
+        LambdaQueryWrapper<TeacherClass> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(TeacherClass::getCollegeClassId, collegeClassId)
+                .in(TeacherClass::getUserId, userIds);
+        List<TeacherClass> list = teacherClassService.list(wrapper);
+        Set<Long> existUserIds = list.stream().map(TeacherClass::getUserId).collect(Collectors.toSet());
+        List<Long> notExistUserIds = new ArrayList<>();
+        for (Long userId : userIds) {
+            if (!existUserIds.contains(userId)) {
+                notExistUserIds.add(userId);
+            }
+        }
+        if (CollUtil.isNotEmpty(notExistUserIds)) {
+            throw new ServiceException("以下老师id不存在，无法删除：" + StrUtil.join("，", notExistUserIds), 400);
+        }
+    }
+
+    /**
      * 保存学生班级，老师班级对照数据
      *
      * @param tsDtos
      * @param collegeNameMap
      * @param userNameMap
      */
-    private void saveStudentTeacherClass(List<TeacherStudentDto> tsDtos, Map<String, Long> collegeNameMap, Map<String, Long> userNameMap) {
+    private String saveStudentTeacherClass(List<TeacherStudentDto> tsDtos, Map<String, Long> collegeNameMap, Map<String, Long> userNameMap) {
         // 构建对象集合
         List<StudentClass> studentClasses = new ArrayList<>();
         List<TeacherClass> teacherClasses = new ArrayList<>();
@@ -258,6 +320,41 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         List<TeacherClass> toSaveTeachers = teacherClasses.stream()
                 .filter(tc -> !CollUtil.contains(existTeachers, tc)).collect(Collectors.toList());
         teacherClassService.saveBatch(toSaveTeachers);
+
+        // 构建重复数据的返回消息，已保存过的数据要返回提示信息
+        return buildDuplicateMessage(tsDtos, existStudents, existTeachers, collegeNameMap, userNameMap);
+    }
+
+    /**
+     * 构建重复数据的返回消息
+     * @return
+     * @param tsDtos
+     * @param existStudents
+     * @param existTeachers
+     * @param collegeNameMap
+     * @param userNameMap
+     */
+    private String buildDuplicateMessage(List<TeacherStudentDto> tsDtos, List<StudentClass> existStudents,
+            List<TeacherClass> existTeachers, Map<String, Long> collegeNameMap, Map<String, Long> userNameMap) {
+        List<String> messages = new ArrayList<>();
+        for (int i = 0; i < tsDtos.size(); i++) {
+            List<String> rowMsgs = new ArrayList<>();
+            TeacherStudentDto dto = tsDtos.get(i);
+            if (CollUtil.contains(existStudents, new StudentClass()
+                    .setCollegeClassId(collegeNameMap.get(dto.getCollegeName()))
+                    .setUserId(userNameMap.get(dto.getStudentUserName())))) {
+                rowMsgs.add("学生");
+            }
+            if (CollUtil.contains(existTeachers, new TeacherClass()
+                    .setCollegeClassId(collegeNameMap.get(dto.getCollegeName()))
+                    .setUserId(userNameMap.get(dto.getTeacherUserName())))) {
+                rowMsgs.add("老师");
+            }
+            if (CollUtil.isNotEmpty(rowMsgs)) {
+                messages.add("第" + (i + 2) + "行" + StrUtil.join("、", rowMsgs));
+            }
+        }
+        return CollUtil.isEmpty(messages) ? "" : "存在重复数据，已忽略：" + StrUtil.join("，", messages);
     }
 
     /**

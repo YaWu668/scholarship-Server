@@ -33,7 +33,7 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * 班级批量导入学生和老师
      * @param file
      */
-    void importTeacherStudent(MultipartFile file);
+    String importTeacherStudent(MultipartFile file);
 
     /**
      * 批量删除学生老师关系

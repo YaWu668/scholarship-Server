@@ -5,8 +5,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
 import java.util.List;
 
 /**
@@ -22,13 +20,9 @@ import java.util.List;
 @Accessors(chain = true)
 public class BatchDeleteStudentTeacherDto {
     //班级的id
-    @NotNull(message = "班级的id不能为空")
     private Long collegeClassId;
     //是否为学生
-    @NotNull(message = "是否为学生不能为空，0学生，1老师")
     private Integer isStudent;
     //用户id
-    @NotNull(message = "用户id不能为空")
-    @NotEmpty(message = "用户id不能为空")
     private List<Long> userIds;
 }

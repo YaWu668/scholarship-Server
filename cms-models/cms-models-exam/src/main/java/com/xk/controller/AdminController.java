@@ -3,7 +3,15 @@ package com.xk.controller;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
-import com.xk.domain.dto.*;
+import com.xk.domain.dto.AddExamEligibilityDto;
+import com.xk.domain.dto.BatchDeleteStudentTeacherDto;
+import com.xk.domain.dto.CollegeClassDto;
+import com.xk.domain.dto.CreateClassDto;
+import com.xk.domain.dto.CreationTimeDto;
+import com.xk.domain.dto.ExamEligibilityDto;
+import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.QueryYearDto;
+import com.xk.domain.dto.UpdateYearDto;
 import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.ExamEligibilityVo;
@@ -123,9 +131,9 @@ public class AdminController {
      */
     @Log(title = "班级批量导入学生和老师", businessType = BusinessType.IMPORT)
     @PostMapping("/importTeacherStudent")
-    public Response<Void> importTeacherStudent(@RequestBody MultipartFile file) {
-        collegeClassService.importTeacherStudent(file);
-        return Response.success();
+    public Response<String> importTeacherStudent(@RequestBody MultipartFile file) {
+        String message = collegeClassService.importTeacherStudent(file);
+        return Response.success(message);
     }
 
     /**
