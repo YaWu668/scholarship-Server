@@ -224,12 +224,16 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         List<StudentClass> studentClasses = new ArrayList<>();
         List<TeacherClass> teacherClasses = new ArrayList<>();
         for (TeacherStudentDto tsDto : tsDtos) {
-            studentClasses.add(new StudentClass()
-                    .setCollegeClassId(collegeNameMap.get(tsDto.getCollegeName()))
-                    .setUserId(userNameMap.get(tsDto.getStudentUserName())));
-            teacherClasses.add(new TeacherClass()
-                    .setCollegeClassId(collegeNameMap.get(tsDto.getCollegeName()))
-                    .setUserId(userNameMap.get(tsDto.getTeacherUserName())));
+            if (StrUtil.isNotBlank(tsDto.getStudentUserName())) {
+                studentClasses.add(new StudentClass()
+                        .setCollegeClassId(collegeNameMap.get(tsDto.getCollegeName()))
+                        .setUserId(userNameMap.get(tsDto.getStudentUserName())));
+            }
+            if (StrUtil.isNotBlank(tsDto.getTeacherUserName())) {
+                teacherClasses.add(new TeacherClass()
+                        .setCollegeClassId(collegeNameMap.get(tsDto.getCollegeName()))
+                        .setUserId(userNameMap.get(tsDto.getTeacherUserName())));
+            }
         }
 
         // 查询是否有已经存在的学生-班级对照数据
@@ -305,17 +309,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             if (StrUtil.isBlank(dto.getCollegeName())) {
                 rowMsgs.add("班级名称");
             }
-            if (StrUtil.isBlank(dto.getStudentUserName())) {
-                rowMsgs.add("学生账号（学号）");
-            }
-            if (StrUtil.isBlank(dto.getStudentNickName())) {
-                rowMsgs.add("学生姓名");
-            }
-            if (StrUtil.isBlank(dto.getTeacherUserName())) {
-                rowMsgs.add("老师账号（工号）");
-            }
-            if (StrUtil.isBlank(dto.getTeacherNickName())) {
-                rowMsgs.add("老师姓名");
+            if (StrUtil.isBlank(dto.getStudentUserName()) && StrUtil.isBlank(dto.getTeacherUserName())) {
+                rowMsgs.add("学生账号（学号）和老师账号（工号）");
             }
             if (CollUtil.isNotEmpty(rowMsgs)) {
                 // 由于excel第一行是标题，且循环计数从0开始，所以对应excel的行号应该是i+2
@@ -404,15 +399,19 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         List<String> noRoleMsgs = new ArrayList<>();
         for (int i = 0; i < tsDtos.size(); i++) {
             TeacherStudentDto dto = tsDtos.get(i);
-            SysUser student = userNameMap.get(dto.getStudentUserName());
-            if (userRoleKeyMap.get(student.getUserId()) == null
-                    || !userRoleKeyMap.get(student.getUserId()).contains(SysRoleEnum.STUDNET.getRoleKey())) {
-                noRoleMsgs.add("第" + (i + 2) + "行的学生(" + dto.getStudentUserName() + ")没有学生权限");
+            if (StrUtil.isNotBlank(dto.getStudentUserName())) {
+                SysUser student = userNameMap.get(dto.getStudentUserName());
+                if (userRoleKeyMap.get(student.getUserId()) == null
+                        || !userRoleKeyMap.get(student.getUserId()).contains(SysRoleEnum.STUDNET.getRoleKey())) {
+                    noRoleMsgs.add("第" + (i + 2) + "行的学生(" + dto.getStudentUserName() + ")没有学生权限");
+                }
             }
-            SysUser teacher = userNameMap.get(dto.getTeacherUserName());
-            if (userRoleKeyMap.get(teacher.getUserId()) == null
-                    || !userRoleKeyMap.get(teacher.getUserId()).contains(SysRoleEnum.TEACHER.getRoleKey())) {
-                noRoleMsgs.add("第" + (i + 2) + "行的老师(" + dto.getTeacherUserName() + ")没有老师权限");
+            if (StrUtil.isNotBlank(dto.getTeacherUserName())) {
+                SysUser teacher = userNameMap.get(dto.getTeacherUserName());
+                if (userRoleKeyMap.get(teacher.getUserId()) == null
+                        || !userRoleKeyMap.get(teacher.getUserId()).contains(SysRoleEnum.TEACHER.getRoleKey())) {
+                    noRoleMsgs.add("第" + (i + 2) + "行的老师(" + dto.getTeacherUserName() + ")没有老师权限");
+                }
             }
         }
         // 没有权限的信息拼接报错
@@ -427,8 +426,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * @return
      */
     private List<SysUser> selectStuTeaUsers(List<TeacherStudentDto> tsDtos) {
-        Set<String> stuUserNames = tsDtos.stream().map(TeacherStudentDto::getStudentUserName).collect(Collectors.toSet());
-        Set<String> teaUserNames = tsDtos.stream().map(TeacherStudentDto::getTeacherUserName).collect(Collectors.toSet());
+        Set<String> stuUserNames = tsDtos.stream().map(TeacherStudentDto::getStudentUserName).filter(StrUtil::isNotBlank).collect(Collectors.toSet());
+        Set<String> teaUserNames = tsDtos.stream().map(TeacherStudentDto::getTeacherUserName).filter(StrUtil::isNotBlank).collect(Collectors.toSet());
         Set<String> allUserNames = new HashSet<>();
         CollUtil.addAll(allUserNames, stuUserNames);
         CollUtil.addAll(allUserNames, teaUserNames);
@@ -438,44 +437,53 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         if (CollUtil.isEmpty(sysUsers)) {
             throw new ServiceException("用户数据为空", 400);
         }
-        // 校验学生学号是否存在
         Set<String> userNames = sysUsers.stream().map(SysUser::getUserName).collect(Collectors.toSet());
-        Set<String> notExistStuUserNames = new HashSet<>();
-        for (String stuUserName : stuUserNames) {
-            if (!CollUtil.contains(userNames, stuUserName)) {
-                notExistStuUserNames.add(stuUserName);
-            }
-        }
-        if (CollUtil.isNotEmpty(notExistStuUserNames)) {
-            throw new ServiceException("以下学生学号不存在：" + StrUtil.join("，", notExistStuUserNames), 400);
-        }
-        // 校验老师工号是否存在
-        Set<String> notExistTesUserNames = new HashSet<>();
-        for (String teaUserName : teaUserNames) {
-            if (!CollUtil.contains(userNames, teaUserName)) {
-                notExistTesUserNames.add(teaUserName);
-            }
-        }
-        if (CollUtil.isNotEmpty(notExistTesUserNames)) {
-            throw new ServiceException("以下老师工号不存在：" + StrUtil.join("，", notExistTesUserNames), 400);
-        }
-        // 校验学生、老师姓名是否正确
-        Set<String> wrongStuUserNames = new HashSet<>();
-        Set<String> wrongTesUserNames = new HashSet<>();
         Map<String, String> userNickNameMap = sysUsers.stream().collect(Collectors.toMap(SysUser::getUserName, SysUser::getNickName));
-        for (TeacherStudentDto tsDto : tsDtos) {
-            if (!StrUtil.equals(tsDto.getStudentNickName(), userNickNameMap.get(tsDto.getStudentUserName()))) {
-                wrongStuUserNames.add(tsDto.getStudentUserName());
+
+        if (CollUtil.isNotEmpty(stuUserNames)) {
+            // 校验学生学号是否存在
+            Set<String> notExistStuUserNames = new HashSet<>();
+            for (String stuUserName : stuUserNames) {
+                if (!CollUtil.contains(userNames, stuUserName)) {
+                    notExistStuUserNames.add(stuUserName);
+                }
             }
-            if (!StrUtil.equals(tsDto.getTeacherNickName(), userNickNameMap.get(tsDto.getTeacherUserName()))) {
-                wrongTesUserNames.add(tsDto.getTeacherUserName());
+            if (CollUtil.isNotEmpty(notExistStuUserNames)) {
+                throw new ServiceException("以下学生学号不存在：" + StrUtil.join("，", notExistStuUserNames), 400);
+            }
+            // 校验学生姓名是否正确
+            Set<String> wrongStuUserNames = new HashSet<>();
+            for (TeacherStudentDto tsDto : tsDtos) {
+                if (!StrUtil.equals(tsDto.getStudentNickName(), userNickNameMap.get(tsDto.getStudentUserName()))) {
+                    wrongStuUserNames.add(tsDto.getStudentUserName());
+                }
+            }
+            if (CollUtil.isNotEmpty(wrongStuUserNames)) {
+                throw new ServiceException("学生姓名填写错误，学号：" + StrUtil.join("，", wrongStuUserNames), 400);
             }
         }
-        if (CollUtil.isNotEmpty(wrongStuUserNames)) {
-            throw new ServiceException("学生姓名填写错误，学号：" + StrUtil.join("，", wrongStuUserNames), 400);
-        }
-        if (CollUtil.isNotEmpty(wrongTesUserNames)) {
-            throw new ServiceException("老师姓名填写错误，工号：" + StrUtil.join("，", wrongTesUserNames), 400);
+
+        if (CollUtil.isNotEmpty(teaUserNames)) {
+            // 校验老师工号是否存在
+            Set<String> notExistTesUserNames = new HashSet<>();
+            for (String teaUserName : teaUserNames) {
+                if (!CollUtil.contains(userNames, teaUserName)) {
+                    notExistTesUserNames.add(teaUserName);
+                }
+            }
+            if (CollUtil.isNotEmpty(notExistTesUserNames)) {
+                throw new ServiceException("以下老师工号不存在：" + StrUtil.join("，", notExistTesUserNames), 400);
+            }
+            // 校验老师姓名是否正确
+            Set<String> wrongTesUserNames = new HashSet<>();
+            for (TeacherStudentDto tsDto : tsDtos) {
+                if (!StrUtil.equals(tsDto.getTeacherNickName(), userNickNameMap.get(tsDto.getTeacherUserName()))) {
+                    wrongTesUserNames.add(tsDto.getTeacherUserName());
+                }
+            }
+            if (CollUtil.isNotEmpty(wrongTesUserNames)) {
+                throw new ServiceException("老师姓名填写错误，工号：" + StrUtil.join("，", wrongTesUserNames), 400);
+            }
         }
         return sysUsers;
     }
