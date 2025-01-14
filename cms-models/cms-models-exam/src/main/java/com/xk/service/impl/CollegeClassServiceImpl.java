@@ -16,11 +16,7 @@ import com.cms.system.api.domain.pojo.SysRole;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.cms.system.api.domain.pojo.SysUserRole;
 import com.xk.constant.DictTypeConstant;
-import com.xk.domain.dto.BatchDeleteStudentTeacherDto;
-import com.xk.domain.dto.CollegeClassDto;
-import com.xk.domain.dto.CreateClassDto;
-import com.xk.domain.dto.PageDTO;
-import com.xk.domain.dto.TeacherStudentDto;
+import com.xk.domain.dto.*;
 import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.SysUserVo;
@@ -29,13 +25,7 @@ import com.xk.entity.StudentClass;
 import com.xk.entity.TeacherClass;
 import com.xk.enums.SysRoleEnum;
 import com.xk.mapper.CollegeClassMapper;
-import com.xk.service.CollegeClassService;
-import com.xk.service.DictDataService;
-import com.xk.service.StudentClassService;
-import com.xk.service.SysRoleService;
-import com.xk.service.SysUserRoleService;
-import com.xk.service.SysUserService;
-import com.xk.service.TeacherClassService;
+import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -43,14 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -499,7 +482,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             if (StrUtil.isNotBlank(dto.getStudentUserName())) {
                 SysUser student = userNameMap.get(dto.getStudentUserName());
                 if (userRoleKeyMap.get(student.getUserId()) == null
-                        || !userRoleKeyMap.get(student.getUserId()).contains(SysRoleEnum.STUDNET.getRoleKey())) {
+                        || !userRoleKeyMap.get(student.getUserId()).contains(SysRoleEnum.STUDENT.getRoleKey())) {
                     noRoleMsgs.add("第" + (i + 2) + "行的学生(" + dto.getStudentUserName() + ")没有学生权限");
                 }
             }

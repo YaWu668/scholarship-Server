@@ -45,7 +45,7 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum RoleEnum {
-    STUDNET(1, new String[]{SysRoleEnum.STUDNET.getRoleKey()}, "学生"),
+    STUDNET(1, new String[]{SysRoleEnum.STUDENT.getRoleKey()}, "学生"),
     TEACHER(2, new String[]{SysRoleEnum.TEACHER.getRoleKey()}, "老师"),
     ADMIN(3, new String[]{SysRoleEnum.ADMIN.getRoleKey(), SysRoleEnum.QU_ADMIN.getRoleKey()}, "管理员");
 

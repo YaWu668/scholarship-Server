@@ -8,9 +8,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
-import com.cms.common.security.utils.SecurityUtils;
-import com.cms.system.api.domain.pojo.SysRole;
-import com.cms.system.api.domain.pojo.SysUserRole;
 import com.xk.domain.dto.QuestionBankExcelDto;
 import com.xk.entity.QuestionBank;
 import com.xk.enums.QuestionTypeEnum;
@@ -25,10 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 题库表(QuestionBank)表服务实现类
@@ -69,7 +63,7 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
 
     @Override
     public void importQuestionBank(MultipartFile file) {
-        if (!hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
+        if (!sysRoleService.hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有导入题库的权限", 400);
         }
         List<QuestionBankExcelDto> questions;
@@ -173,27 +167,6 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
         if (StrUtil.isBlank(question.getTextContext())) {
             throw new ServiceException("题目不允许为空", 400);
         }
-    }
-
-    /**
-     * 判断当前用户是否有角色
-     * @param sysRoles
-     * @param userRole
-     * @return
-     */
-    private boolean hasRole(SysRoleEnum... sysRoleEnums) {
-        LambdaQueryWrapper<SysUserRole> userRoleWrapper = new LambdaQueryWrapper<>();
-        userRoleWrapper.eq(SysUserRole::getUserId, SecurityUtils.getUserId());
-        List<SysUserRole> sysUserRoles = sysUserRoleService.list(userRoleWrapper);
-        if (CollUtil.isNotEmpty(sysUserRoles)) {
-            Set<Long> roleIds = sysUserRoles.stream().map(SysUserRole::getRoleId).collect(Collectors.toSet());
-            LambdaQueryWrapper<SysRole> roleWrapper = new LambdaQueryWrapper<>();
-            roleWrapper.in(SysRole::getRoleId, roleIds)
-                    .in(SysRole::getRoleKey, Arrays.stream(sysRoleEnums).map(SysRoleEnum::getRoleKey).collect(Collectors.toSet()));
-            List<SysRole> sysRoles = sysRoleService.list(roleWrapper);
-            return CollUtil.isNotEmpty(sysRoles);
-        }
-        return false;
     }
 }
 

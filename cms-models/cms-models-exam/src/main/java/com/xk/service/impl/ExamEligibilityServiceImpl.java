@@ -1,29 +1,38 @@
 package com.xk.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
+import com.cms.common.core.utils.ExcelUtils;
 import com.cms.common.core.web.domain.Response;
+import com.cms.system.api.domain.pojo.SysRole;
+import com.cms.system.api.domain.pojo.SysUserRole;
 import com.xk.domain.dto.AddExamEligibilityDto;
 import com.xk.domain.dto.ExamEligibilityDto;
+import com.xk.domain.dto.ExamEligibilityExcelDto;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.ExamEligibilityVo;
 import com.xk.entity.ExamEligibility;
 import com.xk.entity.User;
 import com.xk.entity.YearType;
+import com.xk.enums.SysRoleEnum;
 import com.xk.mapper.ExamEligibilityMapper;
 import com.xk.service.ExamEligibilityService;
+import com.xk.service.SysRoleService;
 import com.xk.service.UserService;
 import com.xk.service.YearTypeService;
 import com.xk.utils.BeanCopyUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -38,12 +47,21 @@ import java.util.stream.Collectors;
 public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMapper, ExamEligibility> implements ExamEligibilityService {
     /**
      * 年度类型服务
-      */
+     */
     private final YearTypeService yearTypeService;
     /**
      * 用户服务
      */
     private final UserService userService;
+    /**
+     * 角色服务
+     */
+    private final SysRoleService sysRoleService;
+    /**
+     * 用户角色对照服务
+     */
+    private final SysUserRoleServiceImpl sysUserRoleService;
+
     @Override
     public PageDTO<ExamEligibilityVo> getExamEligibilityList(ExamEligibilityDto examEligibilityDto) {
         //1.条件构造
@@ -129,6 +147,158 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
             return true;
         }
         return false;
+    }
+
+    @Override
+    public String importExamEligibility(MultipartFile file, Long yearTypeId) {
+        if (!sysRoleService.hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
+            throw new ServiceException("只有管理员拥有导入考试资格的权限", 400);
+        }
+        List<ExamEligibilityExcelDto> dtos;
+        try {
+            dtos = ExcelUtils.read(file, ExamEligibilityExcelDto.class);
+        } catch (IOException e) {
+            throw new ServiceException("解析excel出错" + e.getMessage(), 400);
+        }
+        // 校验文件中是否有空字段
+        checkFieldBlank(dtos);
+        // 校验数据是否有学生角色
+        Map<String, User> usernameUserMap = checkStudentRole(dtos);
+        // 校验学生学号与姓名是否匹配
+        checkStudentNickName(dtos, usernameUserMap);
+        // 校验年度信息是否存在
+        YearType yearType = checkYearType(yearTypeId);
+        // 存入考试资格表
+        return saveExamEligibility(dtos, yearType, usernameUserMap);
+    }
+
+    /**
+     * 校验学生学号与姓名是否匹配
+     * @param dtos 文件中的数据
+     * @param usernameUserMap 用户信息
+     */
+    private void checkStudentNickName(List<ExamEligibilityExcelDto> dtos, Map<String, User> usernameUserMap) {
+        List<String> message = new ArrayList<>();
+        for (int i = 0; i < dtos.size(); i++) {
+            ExamEligibilityExcelDto dto = dtos.get(i);
+            if (!StrUtil.equals(dto.getNickName(), usernameUserMap.get(dto.getUserName()).getNickName())) {
+                message.add("第" + (i + 2) + "行");
+            }
+        }
+        if (CollUtil.isNotEmpty(message)) {
+            throw new ServiceException("以下学生学号与姓名不匹配：" + String.join("，", message), 400);
+        }
+    }
+
+    /**
+     * 存入考试资格表
+     * @param dtos 文件中的数据
+     * @param yearType 年度信息
+     * @param usernameUserMap 用户信息
+     * @return 返回错误信息
+     */
+    private String saveExamEligibility(List<ExamEligibilityExcelDto> dtos, YearType yearType,
+                                       Map<String, User> usernameUserMap) {
+        // 查询已存在的考试资格
+        Set<Long> userIds = usernameUserMap.values().stream().map(User::getUserId).collect(Collectors.toSet());
+        List<ExamEligibility> existsList = this.lambdaQuery().eq(ExamEligibility::getYearTypeId, yearType.getYearTypeId())
+                .in(ExamEligibility::getUserId, userIds).list();
+        // 存入考试资格表
+        List<String> message = new ArrayList<>();
+        for (int i = 0; i < dtos.size(); i++) {
+            ExamEligibilityExcelDto dto = dtos.get(i);
+            User user = usernameUserMap.get(dto.getUserName());
+            ExamEligibility examEligibility = new ExamEligibility();
+            examEligibility.setUserId(user.getUserId());
+            examEligibility.setUserName(user.getUserName());
+            examEligibility.setNickName(user.getNickName());
+            examEligibility.setYearTypeId(yearType.getYearTypeId());
+            examEligibility.setYearTypeName(yearType.getYearTypeName());
+            if (existsList.stream().anyMatch(e -> e.getUserId().equals(user.getUserId())
+                    && e.getYearTypeId().equals(yearType.getYearTypeId()))) {
+                // 已存在考试资格给出提示，不会重复存入
+                message.add("第" + (i + 2) + "行");
+            } else {
+                // 不存在考试资格才存入
+                this.save(examEligibility);
+            }
+        }
+        return CollUtil.isNotEmpty(message) ? "以下学生已存在考试资格，已忽略：" + String.join("，", message) : null;
+    }
+
+    /**
+     * 校验年度信息是否存在
+     * @param yearTypeId 年度id
+     * @return 返回年度信息
+     */
+    private YearType checkYearType(Long yearTypeId) {
+        List<YearType> yearTypes = yearTypeService.lambdaQuery().eq(YearType::getYearTypeId, yearTypeId).list();
+        if (CollUtil.isEmpty(yearTypes)) {
+            throw new ServiceException("年度信息不存在", 400);
+        }
+        return yearTypes.get(0);
+    }
+
+    /**
+     * 校验数据是否有学生角色
+     * @param dtos 文件中的数据
+     */
+    private Map<String, User> checkStudentRole(List<ExamEligibilityExcelDto> dtos) {
+        // 查询学生的用户信息、角色信息
+        Set<String> usernames = dtos.stream().map(ExamEligibilityExcelDto::getUserName).collect(Collectors.toSet());
+        List<User> users = userService.lambdaQuery().in(User::getUserName, usernames).list();
+        if (CollUtil.isEmpty(users)) {
+            throw new ServiceException("文件中的学生全部找不到合法用户信息", 400);
+        }
+        Set<Long> userIds = users.stream().map(User::getUserId).collect(Collectors.toSet());
+        List<SysUserRole> userRoles = sysUserRoleService.lambdaQuery().in(SysUserRole::getUserId, userIds).list();
+        SysRole studentRole = sysRoleService.lambdaQuery().eq(SysRole::getRoleKey, SysRoleEnum.STUDENT.getRoleKey()).one();
+        // 把所有拥有studentRole的username取出来，合并成一个set
+        Set<String> studentUsernames = userRoles.stream()
+                .filter(userRole -> userRole.getRoleId().equals(studentRole.getRoleId()))
+                .map(userRole -> users.stream()
+                        .filter(user -> user.getUserId().equals(userRole.getUserId()))
+                        .map(User::getUserName)
+                        .findFirst()
+                        .orElse(null))
+                .collect(Collectors.toSet());
+        // 检查文件中的每一行数据是否有学生角色
+        List<String> messages = new ArrayList<>();
+        for (int i = 0; i < dtos.size(); i++) {
+            ExamEligibilityExcelDto dto = dtos.get(i);
+            if (!studentUsernames.contains(dto.getUserName())) {
+                messages.add("第" + (i + 2) + "行");
+            }
+        }
+        if (CollUtil.isNotEmpty(messages)) {
+            throw new ServiceException("以下学生没有学生角色，不可导入考试资格：" + String.join("，", messages), 400);
+        }
+        return users.stream().collect(Collectors.toMap(User::getUserName, user -> user));
+    }
+
+    /**
+     * 校验文件中是否有空字段
+     * @param dtos 文件中的数据
+     */
+    private void checkFieldBlank(List<ExamEligibilityExcelDto> dtos) {
+        // 校验每一行数据是否有空字段
+        List<String> messages = new ArrayList<>();
+        for (int i = 0; i < dtos.size(); i++) {
+            List<String> rowMsg = new ArrayList<>();
+            ExamEligibilityExcelDto dto = dtos.get(i);
+            if (StrUtil.isBlank(dto.getUserName())) {
+                rowMsg.add("学生学号");
+            }
+            if (StrUtil.isBlank(dto.getNickName())) {
+                rowMsg.add("学生姓名");
+            }
+            if (CollUtil.isNotEmpty(rowMsg)) {
+                messages.add("第" + (i + 2) + "行的" + String.join("、", rowMsg));
+            }
+        }
+        if (CollUtil.isNotEmpty(messages)) {
+            throw new ServiceException("文件中存在空数据：" + String.join("，", messages), 400);
+        }
     }
 }
 

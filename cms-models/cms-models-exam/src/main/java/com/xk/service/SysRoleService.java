@@ -35,6 +35,7 @@ package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cms.system.api.domain.pojo.SysRole;
+import com.xk.enums.SysRoleEnum;
 
 /**
  * 角色服务
@@ -43,5 +44,10 @@ import com.cms.system.api.domain.pojo.SysRole;
  * @date 2024.12.27
  */
 public interface SysRoleService extends IService<SysRole> {
-
+    /**
+     * 判断是否有角色
+     * @param sysRoleEnums 角色枚举
+     * @return 是否有角色
+     */
+    boolean hasRole(SysRoleEnum... sysRoleEnums);
 }

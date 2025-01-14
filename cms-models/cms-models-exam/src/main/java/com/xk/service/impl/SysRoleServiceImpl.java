@@ -1,43 +1,22 @@
-/*
- *
- *
- * Copyright ( c ) 2024 TH Supcom Corporation. All Rights Reserved.
- *
- * This software is the confidential and proprietary information of TH Supcom
- * Corporation ("Confidential Information").  You shall not disclose such
- * Confidential Information and shall use it only in accordance with the terms
- * of the license agreement you entered into with TH Supcom Corporation or a TH Supcom
- * authorized reseller (the "License Agreement"). TH Supcom may make changes to the
- * Confidential Information from time to time. Such Confidential Information may
- * contain errors.
- *
- * EXCEPT AS EXPLICITLY SET FORTH IN THE LICENSE AGREEMENT, TH Supcom DISCLAIMS ALL
- * WARRANTIES, COVENANTS, REPRESENTATIONS, INDEMNITIES, AND GUARANTEES WITH
- * RESPECT TO SOFTWARE AND DOCUMENTATION, WHETHER EXPRESS OR IMPLIED, WRITTEN OR
- * ORAL, STATUTORY OR OTHERWISE INCLUDING, WITHOUT LIMITATION, THE IMPLIED
- * WARRANTIES OF MERCHANTABILITY, TITLE, NON-INFRINGEMENT AND FITNESS FOR A
- * PARTICULAR PURPOSE. TH Supcom DOES NOT WARRANT THAT END USER'S USE OF THE
- * SOFTWARE WILL BE UNINTERRUPTED, ERROR FREE OR SECURE.
- *
- * TH Supcom SHALL NOT BE LIABLE TO END USER, OR ANY OTHER PERSON, CORPORATION OR
- * ENTITY FOR INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY OR CONSEQUENTIAL
- * DAMAGES, OR DAMAGES FOR LOSS OF PROFITS, REVENUE, DATA OR USE, WHETHER IN AN
- * ACTION IN CONTRACT, TORT OR OTHERWISE, EVEN IF TH Supcom HAS BEEN ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGES. TH Supcom' TOTAL LIABILITY TO END USER SHALL NOT
- * EXCEED THE AMOUNTS PAID FOR THE TH Supcom SOFTWARE BY END USER DURING THE PRIOR
- * TWELVE (12) MONTHS FROM THE DATE IN WHICH THE CLAIM AROSE.  BECAUSE SOME
- * STATES OR JURISDICTIONS DO NOT ALLOW LIMITATION OR EXCLUSION OF CONSEQUENTIAL
- * OR INCIDENTAL DAMAGES, THE ABOVE LIMITATION MAY NOT APPLY TO END USER.
- *
- * Copyright version 2.0
- */
 package com.xk.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cms.common.security.utils.SecurityUtils;
 import com.cms.system.api.domain.pojo.SysRole;
+import com.cms.system.api.domain.pojo.SysUserRole;
+import com.xk.enums.SysRoleEnum;
 import com.xk.mapper.SysRoleMapper;
 import com.xk.service.SysRoleService;
+import com.xk.service.SysUserRoleService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 角色service
@@ -45,6 +24,24 @@ import org.springframework.stereotype.Service;
  * @date 2024.12.27
  */
 @Service("sysRoleService")
+@RequiredArgsConstructor
 public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> implements SysRoleService {
 
+    private final SysUserRoleService sysUserRoleService;
+
+    @Override
+    public boolean hasRole(SysRoleEnum... sysRoleEnums) {
+        LambdaQueryWrapper<SysUserRole> userRoleWrapper = new LambdaQueryWrapper<>();
+        userRoleWrapper.eq(SysUserRole::getUserId, SecurityUtils.getUserId());
+        List<SysUserRole> sysUserRoles = sysUserRoleService.list(userRoleWrapper);
+        if (CollUtil.isNotEmpty(sysUserRoles)) {
+            Set<Long> roleIds = sysUserRoles.stream().map(SysUserRole::getRoleId).collect(Collectors.toSet());
+            LambdaQueryWrapper<SysRole> roleWrapper = new LambdaQueryWrapper<>();
+            roleWrapper.in(SysRole::getRoleId, roleIds)
+                    .in(SysRole::getRoleKey, Arrays.stream(sysRoleEnums).map(SysRoleEnum::getRoleKey).collect(Collectors.toSet()));
+            List<SysRole> sysRoles = this.list(roleWrapper);
+            return CollUtil.isNotEmpty(sysRoles);
+        }
+        return false;
+    }
 }
