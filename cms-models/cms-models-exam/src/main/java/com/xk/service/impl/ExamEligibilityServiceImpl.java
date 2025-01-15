@@ -30,10 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -166,7 +163,7 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
         Map<String, User> usernameUserMap = checkStudentRole(dtos);
         // 校验学生学号与姓名是否匹配
         checkStudentNickName(dtos, usernameUserMap);
-        // 校验年度信息是否存在
+        // 校验年度信息是否存在，且是否已过期
         YearType yearType = checkYearType(yearTypeId);
         // 存入考试资格表
         return saveExamEligibility(dtos, yearType, usernameUserMap);
@@ -235,6 +232,9 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
         List<YearType> yearTypes = yearTypeService.lambdaQuery().eq(YearType::getYearTypeId, yearTypeId).list();
         if (CollUtil.isEmpty(yearTypes)) {
             throw new ServiceException("年度信息不存在", 400);
+        }
+        if (yearTypes.get(0).getEndTime().before(new Date())) {
+            throw new ServiceException("年度已过期", 400);
         }
         return yearTypes.get(0);
     }

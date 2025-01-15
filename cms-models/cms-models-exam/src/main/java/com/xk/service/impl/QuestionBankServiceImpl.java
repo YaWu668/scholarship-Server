@@ -18,11 +18,14 @@ import com.xk.service.SysRoleService;
 import com.xk.service.SysUserRoleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 题库表(QuestionBank)表服务实现类
@@ -62,6 +65,7 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
     }
 
     @Override
+    @Transactional(rollbackFor = Throwable.class)
     public void importQuestionBank(MultipartFile file) {
         if (!sysRoleService.hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有导入题库的权限", 400);
@@ -75,14 +79,77 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
         if (CollUtil.isEmpty(questions)) {
             throw new ServiceException("导入数据为空", 400);
         }
+        // 校验题目是否有重复
+        checkQuestionDuplicate(questions);
+        // 校验空数据
+        checkBlankData(questions);
+        // 校验题库导入内容是否正确
+        checkQuestionCorrect(questions);
         List<QuestionBank> questionBanks = new ArrayList<>();
+        // 保存题库
         for (QuestionBankExcelDto question : questions) {
-            //校验题库导入内容是否正确
-            checkQuestion(question);
             //解析构建题库对象
             questionBanks.add(createQuestionBank(question));
         }
         this.saveBatch(questionBanks);
+    }
+
+    /**
+     * 校验空数据
+     * @param questions
+     */
+    private void checkBlankData(List<QuestionBankExcelDto> questions) {
+        List<String> messages = new ArrayList<>();
+        for (int i = 0; i < questions.size(); i++) {
+            QuestionBankExcelDto question = questions.get(i);
+            List<String> rowMessages = new ArrayList<>();
+            if (StrUtil.isBlank(question.getTextContext())) {
+                rowMessages.add("题目");
+            }
+            if (QuestionTypeEnum.SINGLE.getValue() == question.getQuestionType()
+                    || QuestionTypeEnum.MULTIPLE.getValue() == question.getQuestionType()) {
+                if (StrUtil.isBlank(question.getOptionA())) {
+                    rowMessages.add("选项A");
+                }
+                if (StrUtil.isBlank(question.getOptionB())) {
+                    rowMessages.add("选项B");
+                }
+                if (StrUtil.isBlank(question.getOptionC())) {
+                    rowMessages.add("选项C");
+                }
+                if (StrUtil.isBlank(question.getOptionD())) {
+                    rowMessages.add("选项D");
+                }
+            }
+            if (StrUtil.isBlank(question.getCorrect())) {
+                rowMessages.add("答案");
+            }
+            if (CollUtil.isNotEmpty(rowMessages)) {
+                messages.add("第" + (i + 2) + "行：" + CollUtil.join(rowMessages, ","));
+            }
+        }
+        if (CollUtil.isNotEmpty(messages)) {
+            throw new ServiceException("数据不允许为空：" + CollUtil.join(messages, "；"), 400);
+        }
+    }
+
+    /**
+     * 校验题目是否有重复
+     * @param questions
+     */
+    private void checkQuestionDuplicate(List<QuestionBankExcelDto> questions) {
+        List<String> messages = new ArrayList<>();
+        Set<String> textContexts = new HashSet<>();
+        for (int i = 0; i < questions.size(); i++) {
+            QuestionBankExcelDto question = questions.get(i);
+            if (textContexts.contains(question.getTextContext())) {
+                messages.add("第" + (i + 2) + "行");
+            }
+            textContexts.add(question.getTextContext());
+        }
+        if (CollUtil.isNotEmpty(messages)) {
+            throw new ServiceException("有题目重复,重复行：" + CollUtil.join(messages, ","), 400);
+        }
     }
 
     /**
@@ -140,32 +207,63 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
 
     /**
      * 校验题库导入内容是否正确
-     * @param question
+     * @param questions
      */
-    private void checkQuestion(QuestionBankExcelDto question) {
-        if (!QuestionTypeEnum.hasType(question.getQuestionType())) {
-            throw new ServiceException("存在错误的问题类型，类型只支持：1:单选题,2:多选题,3:判断题", 400);
+    private void checkQuestionCorrect(List<QuestionBankExcelDto> questions) {
+        List<String> typeMessages = new ArrayList<>();
+        List<String> singleMessages = new ArrayList<>();
+        List<String> multipleMessages = new ArrayList<>();
+        List<String> ifQuestionMessages = new ArrayList<>();
+        List<String> optionNullMessages = new ArrayList<>();
+        List<String> contextNullMessages = new ArrayList<>();
+        for (int i = 0; i < questions.size(); i++) {
+            QuestionBankExcelDto question = questions.get(i);
+            if (!QuestionTypeEnum.hasType(question.getQuestionType())) {
+                typeMessages.add("第" + (i + 2) + "行");
+            }
+            if (QuestionTypeEnum.SINGLE.getValue() == question.getQuestionType()
+                    && StrUtil.length(question.getCorrect()) != 1) {
+                singleMessages.add("第" + (i + 2) + "行");
+            }
+            if (QuestionTypeEnum.MULTIPLE.getValue() == question.getQuestionType()
+                    && StrUtil.length(question.getCorrect()) <= 1) {
+                multipleMessages.add("第" + (i + 2) + "行");
+            }
+            if (QuestionTypeEnum.IF_QUESTION.getValue() == question.getQuestionType()
+                    && !StrUtil.equalsAny(question.getCorrect(), "对", "错")) {
+                ifQuestionMessages.add("第" + (i + 2) + "行");
+            }
+            if ((QuestionTypeEnum.SINGLE.getValue() == question.getQuestionType()
+                    || QuestionTypeEnum.MULTIPLE.getValue() == question.getQuestionType())
+                    && (StrUtil.isBlank(question.getOptionA()) || StrUtil.isBlank(question.getOptionB())
+                    || StrUtil.isBlank(question.getOptionC())  || StrUtil.isBlank(question.getOptionD()))) {
+                optionNullMessages.add("第" + (i + 2) + "行");
+            }
+            if (StrUtil.isBlank(question.getTextContext())) {
+                contextNullMessages.add("第" + (i + 2) + "行");
+            }
         }
-        if (QuestionTypeEnum.SINGLE.getValue() == question.getQuestionType()
-                && StrUtil.length(question.getCorrect()) != 1) {
-            throw new ServiceException("单选题的答案必须为1个选项", 400);
+        List<String> messages = new ArrayList<>();
+        if (CollUtil.isNotEmpty(typeMessages)) {
+            messages.add("存在错误的问题类型，类型只支持：1:单选题,2:多选题,3:判断题,错误行：" + CollUtil.join(typeMessages, ","));
         }
-        if (QuestionTypeEnum.MULTIPLE.getValue() == question.getQuestionType()
-                && StrUtil.length(question.getCorrect()) <= 1) {
-            throw new ServiceException("多选题的答案至少为2个选项", 400);
+        if (CollUtil.isNotEmpty(singleMessages)) {
+            messages.add("单选题的答案必须为1个选项,错误行：" + CollUtil.join(singleMessages, ","));
         }
-        if (QuestionTypeEnum.IF_QUESTION.getValue() == question.getQuestionType()
-                && !StrUtil.equalsAny(question.getCorrect(), "对", "错")) {
-            throw new ServiceException("判断题的答案只能为\"对\"或\"错\"", 400);
+        if (CollUtil.isNotEmpty(multipleMessages)) {
+            messages.add("多选题的答案至少为2个选项,错误行：" + CollUtil.join(multipleMessages, ","));
         }
-        if ((QuestionTypeEnum.SINGLE.getValue() == question.getQuestionType()
-                || QuestionTypeEnum.MULTIPLE.getValue() == question.getQuestionType())
-                && (StrUtil.isBlank(question.getOptionA()) || StrUtil.isBlank(question.getOptionB())
-                || StrUtil.isBlank(question.getOptionC())  || StrUtil.isBlank(question.getOptionD()))) {
-            throw new ServiceException("单选题和多选题的4个选项都不允许为空", 400);
+        if (CollUtil.isNotEmpty(ifQuestionMessages)) {
+            messages.add("判断题的答案只能为\"对\"或\"错\",错误行：" + CollUtil.join(ifQuestionMessages, ","));
         }
-        if (StrUtil.isBlank(question.getTextContext())) {
-            throw new ServiceException("题目不允许为空", 400);
+        if (CollUtil.isNotEmpty(optionNullMessages)) {
+            messages.add("单选题和多选题的4个选项都不允许为空,错误行：" + CollUtil.join(optionNullMessages, ","));
+        }
+        if (CollUtil.isNotEmpty(contextNullMessages)) {
+            messages.add("题目不允许为空,错误行：" + CollUtil.join(contextNullMessages, ","));
+        }
+        if (CollUtil.isNotEmpty(messages)) {
+            throw new ServiceException(CollUtil.join(messages, "；"), 400);
         }
     }
 }

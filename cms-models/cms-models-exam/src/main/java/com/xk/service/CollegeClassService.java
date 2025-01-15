@@ -43,9 +43,15 @@ public interface CollegeClassService extends IService<CollegeClass> {
 
     /**
      * 根据班级id返回老师的和学生列表
+     *
      * @param collegeClassId
+     * @param teacherPageNum
+     * @param teacherPageSize
+     * @param studentPageNum
+     * @param studentPageSize
      * @return
      */
-    CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId);
+    CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId, Integer teacherPageNum, Integer teacherPageSize,
+                                                   Integer studentPageNum, Integer studentPageSize);
 }
 
