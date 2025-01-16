@@ -1,6 +1,7 @@
 package com.xk.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -148,6 +149,7 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
 
     @Override
     public String importExamEligibility(MultipartFile file, Long yearTypeId) {
+        Assert.notNull(yearTypeId, () -> new ServiceException("年度id不可以为空", 400));
         if (!sysRoleService.hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有导入考试资格的权限", 400);
         }

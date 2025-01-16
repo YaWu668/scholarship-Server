@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.validation.Valid;
-import javax.validation.constraints.NotNull;
 
 @RestController
 @RequiredArgsConstructor
@@ -190,7 +189,7 @@ public class AdminController {
      */
     @Log(title = "批量导入年度考试资格", businessType = BusinessType.IMPORT)
     @PostMapping("/importExamEligibility")
-    public Response<String> importExamEligibility(@RequestBody MultipartFile file, @Validated @NotNull(message = "年度id不可为空") Long yearTypeId) {
+    public Response<String> importExamEligibility(@RequestBody MultipartFile file, Long yearTypeId) {
         return Response.success(examEligibilityService.importExamEligibility(file, yearTypeId));
     }
 }
