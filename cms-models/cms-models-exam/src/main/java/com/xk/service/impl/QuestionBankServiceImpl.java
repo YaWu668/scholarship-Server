@@ -66,7 +66,7 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
-    public void importQuestionBank(MultipartFile file) {
+    public String importQuestionBank(MultipartFile file) {
         if (!sysRoleService.hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有导入题库的权限", 400);
         }
@@ -80,18 +80,40 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
             throw new ServiceException("导入数据为空", 400);
         }
         // 校验题目是否有重复
-        checkQuestionDuplicate(questions);
+        checkFileDataDuplicate(questions);
         // 校验空数据
         checkBlankData(questions);
         // 校验题库导入内容是否正确
         checkQuestionCorrect(questions);
+        // 保存新数据，如果有重复题目则不保存
+        return saveNewQuestionBank(questions);
+    }
+
+    /**
+     * 保存新数据，如果有重复题目则不保存
+     * @param questions 题目列表
+     * @return 返回导入结果
+     */
+    private String saveNewQuestionBank(List<QuestionBankExcelDto> questions) {
+        List<QuestionBank> existQuestions = this.lambdaQuery()
+                .in(QuestionBank::getTextContext, questions.stream().map(QuestionBankExcelDto::getTextContext).toArray())
+                .list();
         List<QuestionBank> questionBanks = new ArrayList<>();
-        // 保存题库
-        for (QuestionBankExcelDto question : questions) {
-            //解析构建题库对象
-            questionBanks.add(createQuestionBank(question));
+        List<String> messages = new ArrayList<>();
+        for (int i = 0; i < questions.size(); i++) {
+            QuestionBankExcelDto question = questions.get(i);
+            if (existQuestions.stream().anyMatch(q -> StrUtil.equals(q.getTextContext(), question.getTextContext()))) {
+                // 已存在的数据不保存，返回提示信息
+                messages.add("第" + (i + 2) + "行");
+            } else {
+                // 不存在的数据解析构建题库对象
+                questionBanks.add(createQuestionBank(question));
+            }
         }
-        this.saveBatch(questionBanks);
+        if (CollUtil.isNotEmpty(questionBanks)) {
+            this.saveBatch(questionBanks);
+        }
+        return CollUtil.isEmpty(messages) ? "" : "已忽略重复的题目,重复行：" + CollUtil.join(messages, ",");
     }
 
     /**
@@ -137,7 +159,7 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
      * 校验题目是否有重复
      * @param questions
      */
-    private void checkQuestionDuplicate(List<QuestionBankExcelDto> questions) {
+    private void checkFileDataDuplicate(List<QuestionBankExcelDto> questions) {
         List<String> messages = new ArrayList<>();
         Set<String> textContexts = new HashSet<>();
         for (int i = 0; i < questions.size(); i++) {

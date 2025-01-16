@@ -26,7 +26,8 @@ public interface QuestionBankService extends IService<QuestionBank> {
     /**
      * 批量导入题库
      * @param file
+     * @return 返回导入结果
      */
-    void importQuestionBank(MultipartFile file);
+    String importQuestionBank(MultipartFile file);
 }
 

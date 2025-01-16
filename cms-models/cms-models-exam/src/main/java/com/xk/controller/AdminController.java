@@ -149,9 +149,8 @@ public class AdminController {
      */
     @Log(title = "批量导入题库", businessType = BusinessType.IMPORT)
     @PostMapping("/importQuestionBank")
-    public Response<Void> importQuestionBank(@RequestBody MultipartFile file) {
-        questionBankService.importQuestionBank(file);
-        return Response.success();
+    public Response<String> importQuestionBank(@RequestBody MultipartFile file) {
+        return Response.success(questionBankService.importQuestionBank(file));
     }
 
 
