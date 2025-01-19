@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cms.common.core.enums.UserStatus;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
 import com.cms.common.core.web.domain.Response;
@@ -22,6 +23,7 @@ import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.SysUserVo;
 import com.xk.entity.CollegeClass;
+import com.xk.entity.DictData;
 import com.xk.entity.StudentClass;
 import com.xk.entity.TeacherClass;
 import com.xk.enums.SysRoleEnum;
@@ -210,14 +212,39 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         if (collegeClass == null) {
             throw new ServiceException("班级不存在", 400);
         }
+        // 查询老师、学生列表
         Page<SysUserVo> teacherPages = selectTeacherVos(collegeClassId, teacherPageNum, teacherPageSize);
         Page<SysUserVo> studentPages = selectStudentVos(collegeClassId, studentPageNum, studentPageSize);
+        // 设置班级、学院、用户状态等信息
+        setUserInfo(collegeClass, teacherPages, studentPages);
+        // 返回结果
         CollegeClassDetailVo vo = new CollegeClassDetailVo();
         vo.setCollegeClassId(collegeClassId);
         vo.setCollegeName(collegeClass.getCollegeName());
         vo.setTeachers(teacherPages);
         vo.setStudents(studentPages);
         return vo;
+    }
+
+    /**
+     * 设置用户信息
+     * @param collegeClass
+     * @param teacherPages
+     * @param studentPages
+     */
+    private void setUserInfo(CollegeClass collegeClass, Page<SysUserVo> teacherPages, Page<SysUserVo> studentPages) {
+        // 设置班级名称
+        teacherPages.getRecords().forEach(t -> t.setClassName(collegeClass.getCollegeName()));
+        studentPages.getRecords().forEach(s -> s.setClassName(collegeClass.getCollegeName()));
+        // 设置学院名称
+        dictDataService.lambdaQuery().eq(DictData::getDictType, DictTypeConstant.COLLEGE)
+                .eq(DictData::getDictValue, collegeClass.getCollegeVlaue()).oneOpt().ifPresent(d -> {
+                    teacherPages.getRecords().forEach(t -> t.setCollegeName(d.getDictLabel()));
+                    studentPages.getRecords().forEach(s -> s.setCollegeName(d.getDictLabel()));
+                });
+        // 设置用户状态
+        teacherPages.getRecords().forEach(t -> t.setStatusName(UserStatus.getInfoByCode(t.getStatus())));
+        studentPages.getRecords().forEach(s -> s.setStatusName(UserStatus.getInfoByCode(s.getStatus())));
     }
 
     /**
