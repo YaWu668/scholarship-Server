@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
 import com.xk.domain.dto.QuestionBankExcelDto;
+import com.xk.domain.vo.PracticeVO;
 import com.xk.entity.QuestionBank;
 import com.xk.enums.QuestionTypeEnum;
 import com.xk.enums.SysRoleEnum;
@@ -16,6 +17,7 @@ import com.xk.mapper.QuestionBankMapper;
 import com.xk.service.QuestionBankService;
 import com.xk.service.SysRoleService;
 import com.xk.service.SysUserRoleService;
+import com.xk.utils.BeanCopyUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -42,6 +44,10 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
      * 用户角色对照服务
      */
     private final SysUserRoleService sysUserRoleService;
+    /**
+     * 题库mapper
+     */
+    private final QuestionBankMapper questionBankMapper;
 
     @Override
     public List<QuestionBank> getRandomQuestions(Long questionType, Long limit) {
@@ -167,6 +173,23 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
         if (StrUtil.isBlank(question.getTextContext())) {
             throw new ServiceException("题目不允许为空", 400);
         }
+    }
+
+    @Override
+    public PracticeVO getPractice() {
+        //1.随机获取一条记录
+        QuestionBank randomQuestion = questionBankMapper.getRandomQuestion();
+        //2.封装
+        PracticeVO practiceVO = BeanCopyUtils.copyBean(randomQuestion, PracticeVO.class);
+        //3.正确答案
+        JSONArray correct = JSONUtil.parseArray(randomQuestion.getCorrect());
+        List<String> correctArr = JSONUtil.toList(correct, String.class);
+        //4.选项
+        JSONArray arrOptions = JSONUtil.parseArray(randomQuestion.getArrOptions());
+        List<String> arrOptionsArr = JSONUtil.toList(arrOptions, String.class);
+        practiceVO.setCorrectArr(correctArr);
+        practiceVO.setArrOptionsArr(arrOptionsArr);
+        return practiceVO;
     }
 }
 

@@ -5,7 +5,9 @@ import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.dto.AnswerSheetDto;
 import com.xk.domain.dto.TestPaperDto;
+import com.xk.domain.vo.PracticeVO;
 import com.xk.domain.vo.TestPaperVo;
+import com.xk.service.QuestionBankService;
 import com.xk.service.TestPaperService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -28,6 +30,8 @@ public class StuentController {
      */
     private final TestPaperService testPaperService;
 
+    private final QuestionBankService questionBankService;
+
 
     /**
      * 开始考试<br>
@@ -43,6 +47,11 @@ public class StuentController {
         return Response.success(testPaperService.startTheExamination());
     }
 
+    /**
+     * 提交答题卡
+     * @param answerSheetDto
+     * @return
+     */
     @PostMapping("/submitAnswerSheet")
     //    @RequiresPermissions("qu:student:start")
     @Log(title = "提交答题卡", businessType = BusinessType.UPDATE)
@@ -51,6 +60,11 @@ public class StuentController {
         return Response.success();
     }
 
+    /**
+     * 提交试卷
+     * @param testPaperDto
+     * @return
+     */
     @PostMapping("/submitTestPaper")
     //    @RequiresPermissions("qu:student:start")
     @Log(title = "提交试卷", businessType = BusinessType.UPDATE)
@@ -58,4 +72,13 @@ public class StuentController {
         testPaperService.submitTestPaper(testPaperDto);
         return Response.success();
     }
+
+    /**
+     * 获取练习题
+     */
+    @GetMapping("/getPractice")
+    public Response<PracticeVO> getPractice(){
+        return Response.success(questionBankService.getPractice());
+    }
+
 }
