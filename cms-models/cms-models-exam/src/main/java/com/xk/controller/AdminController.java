@@ -4,10 +4,7 @@ import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.dto.*;
-import com.xk.domain.vo.CollegeClassDetailVo;
-import com.xk.domain.vo.CollegeClassVo;
-import com.xk.domain.vo.ExamEligibilityVo;
-import com.xk.domain.vo.YearTypeVo;
+import com.xk.domain.vo.*;
 import com.xk.service.CollegeClassService;
 import com.xk.service.ExamEligibilityService;
 import com.xk.service.QuestionBankService;
@@ -188,5 +185,23 @@ public class AdminController {
     @PostMapping("/importExamEligibility")
     public Response<String> importExamEligibility(@RequestBody MultipartFile file, @Validated @NotNull(message = "年度id不可为空") Long yearTypeId) {
         return Response.success(examEligibilityService.importExamEligibility(file, yearTypeId));
+    }
+
+    /**
+     * 题库列表查询
+     */
+    @Log(title = "题库列表查询", businessType = BusinessType.OTHER)
+    @GetMapping("/getQuestionBankList")
+    public Response<PageDTO<QuestionBankVo>> getQuestionBankList(QuestionBankDto questionBankDto) {
+        return Response.success(questionBankService.getQuestionBankList(questionBankDto));
+    }
+
+    /**
+     * 根据id删除题库的题目
+     */
+    @Log(title = "题库id删除题库", businessType = BusinessType.DELETE)
+    @DeleteMapping("/deleteQuestionBank/{questionBankId}")
+    public Response deleteQuestionBank(@PathVariable("questionBankId") Long questionBankId) {
+        return questionBankService.removeById(questionBankId)?Response.success():Response.error("删除失败");
     }
 }

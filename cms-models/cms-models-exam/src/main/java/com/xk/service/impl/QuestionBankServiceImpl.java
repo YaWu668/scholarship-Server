@@ -5,11 +5,15 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
+import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.QuestionBankDto;
 import com.xk.domain.dto.QuestionBankExcelDto;
 import com.xk.domain.vo.PracticeVO;
+import com.xk.domain.vo.QuestionBankVo;
 import com.xk.entity.QuestionBank;
 import com.xk.enums.QuestionTypeEnum;
 import com.xk.enums.SysRoleEnum;
@@ -25,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 题库表(QuestionBank)表服务实现类
@@ -88,7 +93,28 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
             //解析构建题库对象
             questionBanks.add(createQuestionBank(question));
         }
-        this.saveBatch(questionBanks);
+        // 校验题库是否重复
+        List<String> list = questionBanks.stream()
+                .map(e -> e.getTextContext())
+                .collect(Collectors.toList());
+
+        List<QuestionBank> repeatTheQuestion = this.lambdaQuery()
+                .in(QuestionBank::getTextContext, list)
+                .list();
+        //有重复,抛出错误信息
+        if (repeatTheQuestion.size() > 0){
+            StringBuffer sb = new StringBuffer();
+            repeatTheQuestion.forEach(e->{
+                // 题目: + xx
+                sb.append("题目:").append(e.getTextContext()).append(" \n");
+            });
+            throw new ServiceException("该年度下已存在该题目\n"+sb, 400);
+        }
+
+        boolean b = this.saveBatch(questionBanks);
+        if (!b) {
+            throw new ServiceException("导入失败",400);
+        }
     }
 
     /**
@@ -190,6 +216,29 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
         practiceVO.setCorrectArr(correctArr);
         practiceVO.setArrOptionsArr(arrOptionsArr);
         return practiceVO;
+    }
+
+    @Override
+    public PageDTO<QuestionBankVo> getQuestionBankList(QuestionBankDto questionBankDto) {
+        //1.构造条件
+        Page<QuestionBank> page = questionBankDto.toMpPageDefaultSortByCreateTimeDesc();
+        LambdaQueryWrapper<QuestionBank> queryWrapper = new LambdaQueryWrapper<QuestionBank>()
+                .eq(questionBankDto.getQuestionType() != null, QuestionBank::getQuestionType, questionBankDto.getQuestionType())
+                .like(StrUtil.isNotBlank(questionBankDto.getTextContext()), QuestionBank::getTextContext, questionBankDto.getTextContext());
+        this.page(page, queryWrapper);
+        return PageDTO.of(page,e->{
+            QuestionBankVo vo = BeanCopyUtils.copyBean(e, QuestionBankVo.class);
+            //选项
+            JSONArray arrOptions = JSONUtil.parseArray(e.getArrOptions());
+            List<String> arrOptionsArr = JSONUtil.toList(arrOptions, String.class);
+            //正确答案
+            JSONArray correct = JSONUtil.parseArray(e.getCorrect());
+            List<String> correctArr = JSONUtil.toList(correct, String.class);
+            //转为vo
+            vo.setArrOptions(arrOptionsArr);
+            vo.setCorrect(correctArr);
+            return vo;
+        });
     }
 }
 

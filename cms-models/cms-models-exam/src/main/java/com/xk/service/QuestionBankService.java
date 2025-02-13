@@ -1,7 +1,10 @@
 package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.QuestionBankDto;
 import com.xk.domain.vo.PracticeVO;
+import com.xk.domain.vo.QuestionBankVo;
 import com.xk.entity.QuestionBank;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -35,5 +38,11 @@ public interface QuestionBankService extends IService<QuestionBank> {
      * @return
      */
     PracticeVO getPractice();
+    /**
+     * 获取题库列表
+     * @param questionBankDto
+     * @return
+     */
+    PageDTO<QuestionBankVo> getQuestionBankList(QuestionBankDto questionBankDto);
 }
 
