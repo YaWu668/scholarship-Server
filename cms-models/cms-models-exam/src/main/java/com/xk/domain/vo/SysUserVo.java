@@ -21,4 +21,12 @@ public class SysUserVo {
     private String userName;
     //姓名
     private String nickName;
+    //班级名称
+    private String className;
+    //学院名称
+    private String collegeName;
+    //用户状态
+    private String status;
+    //用户状态名称
+    private String statusName;
 }

@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.validation.Valid;
-import javax.validation.constraints.NotNull;
 
 @RestController
 @RequiredArgsConstructor
@@ -132,8 +131,13 @@ public class AdminController {
      */
     @Log(title = "根据班级id返回老师的和学生列表", businessType = BusinessType.OTHER)
     @GetMapping("/queryClassTeacherStudents")
-    public Response<CollegeClassDetailVo> queryClassTeacherStudents(@RequestParam @Validated @NotNull(message = "班级id不可为空") Long collegeClassId) {
-        return Response.success(collegeClassService.queryClassTeacherStudents(collegeClassId));
+    public Response<CollegeClassDetailVo> queryClassTeacherStudents(@RequestParam(required = false) Long collegeClassId,
+                                                                    @RequestParam(required = false) Integer teacherPageNum,
+                                                                    @RequestParam(required = false) Integer teacherPageSize,
+                                                                    @RequestParam(required = false) Integer studentPageNum,
+                                                                    @RequestParam(required = false) Integer studentPageSize) {
+        return Response.success(collegeClassService.queryClassTeacherStudents(collegeClassId, teacherPageNum, teacherPageSize,
+                studentPageNum, studentPageSize));
     }
 
     /**
@@ -141,9 +145,8 @@ public class AdminController {
      */
     @Log(title = "批量导入题库", businessType = BusinessType.IMPORT)
     @PostMapping("/importQuestionBank")
-    public Response<Void> importQuestionBank(@RequestBody MultipartFile file) {
-        questionBankService.importQuestionBank(file);
-        return Response.success();
+    public Response<String> importQuestionBank(@RequestBody MultipartFile file) {
+        return Response.success(questionBankService.importQuestionBank(file));
     }
 
 
@@ -183,7 +186,7 @@ public class AdminController {
      */
     @Log(title = "批量导入年度考试资格", businessType = BusinessType.IMPORT)
     @PostMapping("/importExamEligibility")
-    public Response<String> importExamEligibility(@RequestBody MultipartFile file, @Validated @NotNull(message = "年度id不可为空") Long yearTypeId) {
+    public Response<String> importExamEligibility(@RequestBody MultipartFile file, Long yearTypeId) {
         return Response.success(examEligibilityService.importExamEligibility(file, yearTypeId));
     }
 

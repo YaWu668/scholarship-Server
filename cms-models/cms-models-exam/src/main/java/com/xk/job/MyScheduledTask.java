@@ -44,7 +44,7 @@ public class MyScheduledTask {
      * 自动提交超时试卷
      */
     @Async
-    @Scheduled(fixedRate = 6000)
+    @Scheduled(fixedRate = 60000)
     public void autoSubmitOvertimeTextPaper() {
         try {
             TaskContext.setTaskContext(true);

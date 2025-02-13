@@ -2,12 +2,14 @@ package com.xk.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.excel.util.StringUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cms.common.core.enums.UserStatus;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
 import com.cms.common.core.web.domain.Response;
@@ -21,6 +23,7 @@ import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.SysUserVo;
 import com.xk.entity.CollegeClass;
+import com.xk.entity.DictData;
 import com.xk.entity.StudentClass;
 import com.xk.entity.TeacherClass;
 import com.xk.enums.SysRoleEnum;
@@ -195,7 +198,13 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
-    public CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId) {
+    public CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId, Integer teacherPageNum, Integer teacherPageSize,
+                                                          Integer studentPageNum, Integer studentPageSize) {
+        Assert.notNull(collegeClassId, () -> new ServiceException("班级id不可为空", 400));
+        Assert.notNull(teacherPageNum, () -> new ServiceException("老师页码不可为空", 400));
+        Assert.notNull(teacherPageSize, () -> new ServiceException("老师页大小不可为空", 400));
+        Assert.notNull(studentPageNum, () -> new ServiceException("学生页码不可为空", 400));
+        Assert.notNull(studentPageSize, () -> new ServiceException("学生页大小不可为空", 400));
         if (!hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有查看班级数据的权限", 400);
         }
@@ -203,14 +212,39 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         if (collegeClass == null) {
             throw new ServiceException("班级不存在", 400);
         }
-        List<SysUserVo> teacherVOs = selectTeacherVos(collegeClassId);
-        List<SysUserVo> studentVOs = selectStudentVos(collegeClassId);
+        // 查询老师、学生列表
+        Page<SysUserVo> teacherPages = selectTeacherVos(collegeClassId, teacherPageNum, teacherPageSize);
+        Page<SysUserVo> studentPages = selectStudentVos(collegeClassId, studentPageNum, studentPageSize);
+        // 设置班级、学院、用户状态等信息
+        setUserInfo(collegeClass, teacherPages, studentPages);
+        // 返回结果
         CollegeClassDetailVo vo = new CollegeClassDetailVo();
         vo.setCollegeClassId(collegeClassId);
         vo.setCollegeName(collegeClass.getCollegeName());
-        vo.setTeachers(teacherVOs);
-        vo.setStudents(studentVOs);
+        vo.setTeachers(teacherPages);
+        vo.setStudents(studentPages);
         return vo;
+    }
+
+    /**
+     * 设置用户信息
+     * @param collegeClass
+     * @param teacherPages
+     * @param studentPages
+     */
+    private void setUserInfo(CollegeClass collegeClass, Page<SysUserVo> teacherPages, Page<SysUserVo> studentPages) {
+        // 设置班级名称
+        teacherPages.getRecords().forEach(t -> t.setClassName(collegeClass.getCollegeName()));
+        studentPages.getRecords().forEach(s -> s.setClassName(collegeClass.getCollegeName()));
+        // 设置学院名称
+        dictDataService.lambdaQuery().eq(DictData::getDictType, DictTypeConstant.COLLEGE)
+                .eq(DictData::getDictValue, collegeClass.getCollegeVlaue()).oneOpt().ifPresent(d -> {
+                    teacherPages.getRecords().forEach(t -> t.setCollegeName(d.getDictLabel()));
+                    studentPages.getRecords().forEach(s -> s.setCollegeName(d.getDictLabel()));
+                });
+        // 设置用户状态
+        teacherPages.getRecords().forEach(t -> t.setStatusName(UserStatus.getInfoByCode(t.getStatus())));
+        studentPages.getRecords().forEach(s -> s.setStatusName(UserStatus.getInfoByCode(s.getStatus())));
     }
 
     /**
@@ -342,38 +376,52 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     /**
      * 查询学生列表
+     *
      * @param collegeClassId
+     * @param studentPageNum
+     * @param studentPageSize
      * @return
      */
-    private List<SysUserVo> selectStudentVos(Long collegeClassId) {
+    private Page<SysUserVo> selectStudentVos(Long collegeClassId, Integer studentPageNum, Integer studentPageSize) {
         LambdaQueryWrapper<StudentClass> studentWrapper = new LambdaQueryWrapper<>();
         studentWrapper.eq(StudentClass::getCollegeClassId, collegeClassId);
-        List<StudentClass> studentClasses = studentClassService.list(studentWrapper);
-        if (CollUtil.isNotEmpty(studentClasses)) {
-            Set<Long> userIds = studentClasses.stream().map(StudentClass::getUserId).collect(Collectors.toSet());
+        Page<StudentClass> page = new Page<>(studentPageNum, studentPageSize);
+        studentClassService.page(page, studentWrapper);
+        if (CollUtil.isNotEmpty(page.getRecords())) {
+            Set<Long> userIds = page.getRecords().stream().map(StudentClass::getUserId).collect(Collectors.toSet());
             List<SysUser> students = sysUserService.listByIds(userIds);
             students.sort(Comparator.comparing(SysUser::getUserName));
-            return BeanCopyUtils.copyBeans(students, SysUserVo.class);
+            List<SysUserVo> sysUserVos = BeanCopyUtils.copyBeans(students, SysUserVo.class);
+            Page<SysUserVo> userPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+            userPage.setRecords(new ArrayList<>()).getRecords().addAll(sysUserVos);
+            return userPage;
         }
-        return new ArrayList<>();
+        return new Page<>();
     }
 
     /**
      * 查询老师列表
+     *
      * @param collegeClassId
+     * @param teacherPageNum
+     * @param teacherPageSize
      * @return
      */
-    private List<SysUserVo> selectTeacherVos(Long collegeClassId) {
+    private Page<SysUserVo> selectTeacherVos(Long collegeClassId, Integer teacherPageNum, Integer teacherPageSize) {
         LambdaQueryWrapper<TeacherClass> teacherWrapper = new LambdaQueryWrapper<>();
         teacherWrapper.eq(TeacherClass::getCollegeClassId, collegeClassId);
-        List<TeacherClass> teacherClasses = teacherClassService.list(teacherWrapper);
-        if (CollUtil.isNotEmpty(teacherClasses)) {
-            Set<Long> userIds = teacherClasses.stream().map(TeacherClass::getUserId).collect(Collectors.toSet());
+        Page<TeacherClass> page = new Page<>(teacherPageNum, teacherPageSize);
+        teacherClassService.page(page, teacherWrapper);
+        if (CollUtil.isNotEmpty(page.getRecords())) {
+            Set<Long> userIds = page.getRecords().stream().map(TeacherClass::getUserId).collect(Collectors.toSet());
             List<SysUser> teachers = sysUserService.listByIds(userIds);
             teachers.sort(Comparator.comparing(SysUser::getUserName));
-            return BeanCopyUtils.copyBeans(teachers, SysUserVo.class);
+            List<SysUserVo> sysUserVos = BeanCopyUtils.copyBeans(teachers, SysUserVo.class);
+            Page<SysUserVo> userPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+            userPage.setRecords(new ArrayList<>()).getRecords().addAll(sysUserVos);
+            return userPage;
         }
-        return new ArrayList<>();
+        return new Page<>();
     }
 
     /**

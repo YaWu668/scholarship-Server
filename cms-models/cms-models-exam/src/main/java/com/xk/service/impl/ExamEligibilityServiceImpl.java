@@ -1,6 +1,7 @@
 package com.xk.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -30,10 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -151,6 +149,7 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
 
     @Override
     public String importExamEligibility(MultipartFile file, Long yearTypeId) {
+        Assert.notNull(yearTypeId, () -> new ServiceException("年度id不可以为空", 400));
         if (!sysRoleService.hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
             throw new ServiceException("只有管理员拥有导入考试资格的权限", 400);
         }
@@ -166,7 +165,7 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
         Map<String, User> usernameUserMap = checkStudentRole(dtos);
         // 校验学生学号与姓名是否匹配
         checkStudentNickName(dtos, usernameUserMap);
-        // 校验年度信息是否存在
+        // 校验年度信息是否存在，且是否已过期
         YearType yearType = checkYearType(yearTypeId);
         // 存入考试资格表
         return saveExamEligibility(dtos, yearType, usernameUserMap);
@@ -235,6 +234,9 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
         List<YearType> yearTypes = yearTypeService.lambdaQuery().eq(YearType::getYearTypeId, yearTypeId).list();
         if (CollUtil.isEmpty(yearTypes)) {
             throw new ServiceException("年度信息不存在", 400);
+        }
+        if (yearTypes.get(0).getEndTime().before(new Date())) {
+            throw new ServiceException("年度已过期", 400);
         }
         return yearTypes.get(0);
     }

@@ -24,4 +24,18 @@ public enum UserStatus {
     public String getInfo() {
         return info;
     }
+
+    /**
+     * 根据code获取info
+     * @param code
+     * @return
+     */
+    public static String getInfoByCode(String code) {
+        for (UserStatus userStatus : UserStatus.values()) {
+            if (userStatus.getCode().equals(code)) {
+                return userStatus.getInfo();
+            }
+        }
+        return null;
+    }
 }

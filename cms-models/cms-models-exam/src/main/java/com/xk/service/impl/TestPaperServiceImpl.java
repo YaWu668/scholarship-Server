@@ -16,51 +16,24 @@ import com.cms.common.security.utils.SecurityUtils;
 import com.cms.system.api.domain.pojo.SysRole;
 import com.cms.system.api.domain.pojo.SysUserRole;
 import com.xk.config.ExamNacosConfig;
-import com.xk.domain.dto.AnswerSheetDto;
-import com.xk.domain.dto.PageDTO;
-import com.xk.domain.dto.TestPaperDetailDto;
-import com.xk.domain.dto.TestPaperDto;
-import com.xk.domain.dto.TestPaperPageDto;
-import com.xk.domain.dto.Topic;
+import com.xk.domain.dto.*;
 import com.xk.domain.vo.AnswerSheetDetailVo;
 import com.xk.domain.vo.TestPaperDetailVo;
 import com.xk.domain.vo.TestPaperPageVo;
 import com.xk.domain.vo.TestPaperVo;
-import com.xk.entity.AnswerSheet;
-import com.xk.entity.ExamEligibility;
-import com.xk.entity.QuestionBank;
-import com.xk.entity.StudentClass;
-import com.xk.entity.TeacherClass;
-import com.xk.entity.TestPaper;
-import com.xk.entity.User;
-import com.xk.entity.YearType;
+import com.xk.entity.*;
 import com.xk.enums.QuestionTypeEnum;
 import com.xk.enums.RoleEnum;
 import com.xk.enums.TestPaperIsPassEnum;
 import com.xk.mapper.TestPaperMapper;
-import com.xk.service.AnswerSheetService;
-import com.xk.service.ExamEligibilityService;
-import com.xk.service.QuestionBankService;
-import com.xk.service.StudentClassService;
-import com.xk.service.SysRoleService;
-import com.xk.service.SysUserRoleService;
-import com.xk.service.TeacherClassService;
-import com.xk.service.TestPaperService;
-import com.xk.service.UserService;
-import com.xk.service.YearTypeService;
+import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
 import com.xk.utils.TaskContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -296,13 +269,14 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      * @param testPaper
      */
     private void setAnswerSheets(TestPaperDetailVo testPaperDetailVo, TestPaper testPaper) {
-        List<AnswerSheet> answerSheets = selectAnswerSheetsOfTestPaper(testPaper.getAnswerSheetIds());
+        List<AnswerSheet> answerSheets = this.selectAnswerSheetsOfTestPaper(testPaper.getAnswerSheetIds());
         if (CollUtil.isEmpty(answerSheets)) {
             throw new ServiceException("答题卡为空", 400);
         }
         for (AnswerSheet answerSheet : answerSheets) {
             AnswerSheetDetailVo answerSheetDetailVo = BeanCopyUtils.copyBean(answerSheet, AnswerSheetDetailVo.class);
             answerSheetDetailVo.setAnswerRight(StrUtil.equals(answerSheet.getCorrect(), answerSheet.getStudentAnswer()));
+            parseJsonFields(answerSheet, answerSheetDetailVo);
             if (QuestionTypeEnum.SINGLE.getValue() == answerSheet.getQuestionType()) {
                 testPaperDetailVo.getSingleChoice().add(answerSheetDetailVo);
             } else if (QuestionTypeEnum.MULTIPLE.getValue() == answerSheet.getQuestionType()) {
@@ -312,6 +286,43 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             } else {
                 throw new ServiceException("答题卡问题类型不存在", 400);
             }
+        }
+    }
+
+    /**
+     * 解析json字段
+     * @param answerSheet 答题卡
+     * @param answerSheetDetailVo 答题卡详情
+     */
+    private void parseJsonFields(AnswerSheet answerSheet, AnswerSheetDetailVo answerSheetDetailVo) {
+        // 解析题目选项
+        if (StrUtil.isNotBlank(answerSheet.getArrOptions())) {
+            JSONArray arrOptions = JSONUtil.parseArray(answerSheet.getArrOptions());
+            Map<String, String> options = new HashMap<>();
+            for (int i = 0; i < arrOptions.size(); i++) {
+                // 答案选项格式为 A.选项1，所以按.分割，取第一个和第二个
+                List<String> split = StrUtil.split(arrOptions.getStr(i), ".");
+                options.put(StrUtil.trim(split.get(0)), StrUtil.trim(split.get(1)));
+            }
+            answerSheetDetailVo.setArrOptions(options);
+        }
+        // 解析学生答案
+        if (StrUtil.isNotBlank(answerSheet.getStudentAnswer())) {
+            JSONArray studentAnswer = JSONUtil.parseArray(answerSheet.getStudentAnswer());
+            int[] studentAnswerArr = new int[studentAnswer.size()];
+            for (int i = 0; i < studentAnswer.size(); i++) {
+                studentAnswerArr[i] = studentAnswer.getInt(i);
+            }
+            answerSheetDetailVo.setStudentAnswer(studentAnswerArr);
+        }
+        // 解析正确答案
+        if (StrUtil.isNotBlank(answerSheet.getCorrect())) {
+            JSONArray correct = JSONUtil.parseArray(answerSheet.getCorrect());
+            int[] correctArr = new int[correct.size()];
+            for (int i = 0; i < correct.size(); i++) {
+                correctArr[i] = correct.getInt(i);
+            }
+            answerSheetDetailVo.setCorrect(correctArr);
         }
     }
 
