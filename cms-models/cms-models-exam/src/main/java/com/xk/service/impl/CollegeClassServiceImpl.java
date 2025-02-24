@@ -212,8 +212,9 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
-    public CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId, Integer teacherPageNum, Integer teacherPageSize,
-                                                          Integer studentPageNum, Integer studentPageSize) {
+    public CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId, String teacherUserName, String teacherNickName,
+                                                          Integer teacherPageNum, Integer teacherPageSize, String studentUserName,
+                                                          String studentNickName, Integer studentPageNum, Integer studentPageSize) {
         Assert.notNull(collegeClassId, () -> new ServiceException("班级id不可为空", 400));
         Assert.notNull(teacherPageNum, () -> new ServiceException("老师页码不可为空", 400));
         Assert.notNull(teacherPageSize, () -> new ServiceException("老师页大小不可为空", 400));
@@ -227,8 +228,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             throw new ServiceException("班级不存在", 400);
         }
         // 查询老师、学生列表
-        Page<SysUserVo> teacherPages = selectTeacherVos(collegeClassId, teacherPageNum, teacherPageSize);
-        Page<SysUserVo> studentPages = selectStudentVos(collegeClassId, studentPageNum, studentPageSize);
+        Page<SysUserVo> teacherPages = selectTeacherVos(collegeClassId, teacherUserName, teacherNickName, teacherPageNum, teacherPageSize);
+        Page<SysUserVo> studentPages = selectStudentVos(collegeClassId, studentUserName, studentNickName, studentPageNum, studentPageSize);
         // 设置班级、学院、用户状态等信息
         setUserInfo(collegeClass, teacherPages, studentPages);
         // 返回结果
@@ -392,50 +393,58 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * 查询学生列表
      *
      * @param collegeClassId
+     * @param studentUserName
+     * @param studentNickName
      * @param studentPageNum
      * @param studentPageSize
      * @return
      */
-    private Page<SysUserVo> selectStudentVos(Long collegeClassId, Integer studentPageNum, Integer studentPageSize) {
-        LambdaQueryWrapper<StudentClass> studentWrapper = new LambdaQueryWrapper<>();
-        studentWrapper.eq(StudentClass::getCollegeClassId, collegeClassId);
-        Page<StudentClass> page = new Page<>(studentPageNum, studentPageSize);
-        studentClassService.page(page, studentWrapper);
-        if (CollUtil.isNotEmpty(page.getRecords())) {
-            Set<Long> userIds = page.getRecords().stream().map(StudentClass::getUserId).collect(Collectors.toSet());
-            List<SysUser> students = sysUserService.listByIds(userIds);
-            students.sort(Comparator.comparing(SysUser::getUserName));
-            List<SysUserVo> sysUserVos = BeanCopyUtils.copyBeans(students, SysUserVo.class);
+    private Page<SysUserVo> selectStudentVos(Long collegeClassId, String studentUserName, String studentNickName,
+                                             Integer studentPageNum, Integer studentPageSize) {
+        Set<Long> studentUserIds = studentClassService.lambdaQuery().eq(StudentClass::getCollegeClassId, collegeClassId)
+                .list().stream().map(StudentClass::getUserId).collect(Collectors.toSet());
+        if (CollUtil.isNotEmpty(studentUserIds)) {
+            Page<SysUser> page = new Page<>(studentPageNum, studentPageSize);
+            sysUserService.lambdaQuery().in(SysUser::getUserId, studentUserIds)
+                    .like(StrUtil.isNotBlank(studentUserName), SysUser::getUserName, studentUserName)
+                    .like(StrUtil.isNotBlank(studentNickName), SysUser::getNickName, studentNickName)
+                    .orderByDesc(SysUser::getUserName).page(page);
+            List<SysUserVo> sysUserVos = BeanCopyUtils.copyBeans(page.getRecords(), SysUserVo.class);
             Page<SysUserVo> userPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
             userPage.setRecords(new ArrayList<>()).getRecords().addAll(sysUserVos);
             return userPage;
+        } else {
+            return new Page<>();
         }
-        return new Page<>();
     }
 
     /**
      * 查询老师列表
      *
      * @param collegeClassId
+     * @param teacherUserName
+     * @param teacherNickName
      * @param teacherPageNum
      * @param teacherPageSize
      * @return
      */
-    private Page<SysUserVo> selectTeacherVos(Long collegeClassId, Integer teacherPageNum, Integer teacherPageSize) {
-        LambdaQueryWrapper<TeacherClass> teacherWrapper = new LambdaQueryWrapper<>();
-        teacherWrapper.eq(TeacherClass::getCollegeClassId, collegeClassId);
-        Page<TeacherClass> page = new Page<>(teacherPageNum, teacherPageSize);
-        teacherClassService.page(page, teacherWrapper);
-        if (CollUtil.isNotEmpty(page.getRecords())) {
-            Set<Long> userIds = page.getRecords().stream().map(TeacherClass::getUserId).collect(Collectors.toSet());
-            List<SysUser> teachers = sysUserService.listByIds(userIds);
-            teachers.sort(Comparator.comparing(SysUser::getUserName));
-            List<SysUserVo> sysUserVos = BeanCopyUtils.copyBeans(teachers, SysUserVo.class);
+    private Page<SysUserVo> selectTeacherVos(Long collegeClassId, String teacherUserName, String teacherNickName,
+                                             Integer teacherPageNum, Integer teacherPageSize) {
+        Set<Long> teacherUserIds = teacherClassService.lambdaQuery().eq(TeacherClass::getCollegeClassId, collegeClassId)
+                .list().stream().map(TeacherClass::getUserId).collect(Collectors.toSet());
+        if (CollUtil.isNotEmpty(teacherUserIds)) {
+            Page<SysUser> page = new Page<>(teacherPageNum, teacherPageSize);
+            sysUserService.lambdaQuery().in(SysUser::getUserId, teacherUserIds)
+                   .like(StrUtil.isNotBlank(teacherUserName), SysUser::getUserName, teacherUserName)
+                   .like(StrUtil.isNotBlank(teacherNickName), SysUser::getNickName, teacherNickName)
+                   .orderByDesc(SysUser::getUserName).page(page);
+            List<SysUserVo> sysUserVos = BeanCopyUtils.copyBeans(page.getRecords(), SysUserVo.class);
             Page<SysUserVo> userPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
             userPage.setRecords(new ArrayList<>()).getRecords().addAll(sysUserVos);
             return userPage;
+        } else {
+            return new Page<>();
         }
-        return new Page<>();
     }
 
     /**
