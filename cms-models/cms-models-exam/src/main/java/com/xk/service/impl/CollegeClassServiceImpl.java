@@ -109,18 +109,32 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     @Override
     public PageDTO<CollegeClassVo> exportClass(CollegeClassDto collegeClassDto) {
+        //查询学院字典数据
+        Map<String, String> dictMap = dictDataService.lambdaQuery().eq(DictData::getDictType, DictTypeConstant.COLLEGE)
+                .eq(DictData::getStatus, "0").list()
+                .stream().collect(Collectors.toMap(DictData::getDictValue, DictData::getDictLabel));
         //分页查询
         Page<CollegeClass> page = collegeClassDto.toMpPage();
-        //条件查询
-        // 构建查询条件和分页对象
+        //构建查询条件和分页对象
         LambdaQueryWrapper<CollegeClass> wrapper = Wrappers.lambdaQuery(CollegeClass.class)
                 .like(StringUtils.isNotBlank(collegeClassDto.getCollegeName()), CollegeClass::getCollegeName, collegeClassDto.getCollegeName())
                 .eq(collegeClassDto.getCollegeVlaue() != null, CollegeClass::getCollegeVlaue, collegeClassDto.getCollegeVlaue());
         //执行分页查询
         this.page(page, wrapper);
+        //查询班级学生人数
+        Map<Long, Integer> studentCountMap;
+        if (CollUtil.isNotEmpty(page.getRecords())) {
+            Set<Long> classIds = page.getRecords().stream().map(CollegeClass::getCollegeClassId).collect(Collectors.toSet());
+            studentCountMap = studentClassService.lambdaQuery().in(StudentClass::getCollegeClassId, classIds)
+                    .list().stream().collect(Collectors.groupingBy(StudentClass::getCollegeClassId, Collectors.summingInt(e -> 1)));
+        } else {
+            studentCountMap = new HashMap<>();
+        }
         return PageDTO.of(page, e -> {
             CollegeClassVo classVo = BeanCopyUtils.copyBean(e, CollegeClassVo.class);
-            classVo.setCreateTime( DateUtil.formatDateTime(e.getCreateTime()));
+            classVo.setCollegeLabel(dictMap.get(StrUtil.toString(e.getCollegeVlaue())));
+            classVo.setStudentNum(studentCountMap.getOrDefault(e.getCollegeClassId(), 0));
+            classVo.setCreateTime(DateUtil.formatDateTime(e.getCreateTime()));
             return classVo;
         });
     }
