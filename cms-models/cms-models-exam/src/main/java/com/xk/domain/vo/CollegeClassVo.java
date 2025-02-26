@@ -1,12 +1,8 @@
 package com.xk.domain.vo;
 
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import java.util.Date;
 
 /**
  * 班级表(CollegeClass)表实体类
@@ -25,7 +21,10 @@ public class CollegeClassVo {
     private String collegeName;
     //学院的值(字典值)
     private Long collegeVlaue;
+    //学院的显示值(字典label)
+    private String collegeLabel;
     //创建时间
     private String createTime;
-
+    //班级学生人数
+    private Integer studentNum;
 }

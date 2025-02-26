@@ -138,12 +138,16 @@ public class AdminController {
     @Log(title = "根据班级id返回老师的和学生列表", businessType = BusinessType.OTHER)
     @GetMapping("/queryClassTeacherStudents")
     public Response<CollegeClassDetailVo> queryClassTeacherStudents(@RequestParam(required = false) Long collegeClassId,
+                                                                    @RequestParam(required = false) String teacherUserName,
+                                                                    @RequestParam(required = false) String teacherNickName,
                                                                     @RequestParam(required = false) Integer teacherPageNum,
                                                                     @RequestParam(required = false) Integer teacherPageSize,
+                                                                    @RequestParam(required = false) String studentUserName,
+                                                                    @RequestParam(required = false) String studentNickName,
                                                                     @RequestParam(required = false) Integer studentPageNum,
                                                                     @RequestParam(required = false) Integer studentPageSize) {
-        return Response.success(collegeClassService.queryClassTeacherStudents(collegeClassId, teacherPageNum, teacherPageSize,
-                studentPageNum, studentPageSize));
+        return Response.success(collegeClassService.queryClassTeacherStudents(collegeClassId, teacherUserName, teacherNickName,
+                teacherPageNum, teacherPageSize, studentUserName, studentNickName, studentPageNum, studentPageSize));
     }
 
     /**
