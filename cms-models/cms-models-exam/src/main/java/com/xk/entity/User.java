@@ -88,7 +88,9 @@ public class User extends BaseEntity {
     private String address;
     //生育状况(0已育 1未育 2已结扎 3已绝育 4不孕)
     private String fertilityStatus;
-
-
+    /**
+     * 英语4级,只存储高成绩
+     */
+    private String english_level_four;
 
 }

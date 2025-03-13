@@ -1,3 +1,14 @@
+-- 删除旧表 (存在则删除)
+DROP TABLE IF EXISTS `t_college_class`;
+DROP TABLE IF EXISTS `t_student_class`;
+DROP TABLE IF EXISTS `t_teacher_class`;
+DROP TABLE IF EXISTS `t_institute_class`;
+DROP TABLE IF EXISTS `q_annu_head_count`;
+DROP TABLE IF EXISTS `q_annu_prize`;
+DROP TABLE IF EXISTS `q_annu_prize_apply`;
+DROP TABLE IF EXISTS `q_scores`;
+DROP TABLE IF EXISTS `q_not_credit_credits`;
+
 
 --给用户表设置4级最高分数
 --- 查看对应同年级同专业的 排名实时计算,不进行存储
@@ -6,10 +17,10 @@ CREATE TABLE `t_college_class` (
   `parent_id` bigint DEFAULT NULL COMMENT '父节点ID',
   `type` char(1) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'C' COMMENT '节点类型( C表示:学院   Y表示:年级 M表示:专业 G表示:班级)',
   `college_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '班级的名称, (新名称:节点名称)',
-  `create_time` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `create_by` bigint DEFAULT NULL COMMENT '创建人的用户id',
-  `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间有数据修改会自动更新',
-  `update_by` bigint DEFAULT NULL COMMENT '更新人的用户id',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '' COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  `del_flag` char(1) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '0' COMMENT '删除标志（0代表存在 1代表删除）',
  `g_college_name` varchar(255) GENERATED ALWAYS AS (if((`type` = _utf8mb4'G'),`college_name`,NULL)) VIRTUAL COMMENT '虚拟列：仅当type=G（班级）时存储college_name',
   -- 主键与索引的注释
   PRIMARY KEY (`college_class_id`) USING BTREE COMMENT '主键：节点唯一标识',
@@ -49,7 +60,7 @@ CREATE TABLE `q_annu_head_count`(
   `annu_head_count_id`  bigint NOT NULL AUTO_INCREMENT COMMENT'年度人数id',
   `count_type` char(1) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'C' COMMENT '类型 C表示:学院  M表示:专业(同年级同专业)',
   `college_class_id` bigint NOT NULL COMMENT '关联结构表的id(设置学院或者同专业同年级的id 就学院id 或者 专业id)',
-  `` bigint NOT NULL COMMENT '评奖年度表的id',--就可以知道是哪一年
+  `annu_prize_id` bigint NOT NULL COMMENT '评奖年度表的id',--就可以知道是哪一年
   `total` varchar(255) DEFAULT '' NOT NULL COMMENT '总人数(包含子节点)',
   `winning_total` varchar(255) DEFAULT '0' NOT NULL COMMENT '获奖总人数(人工设定名额) ps:学院类型这个值无效  一开始年级的 人工名额 = 计算名额,因为年级会四合五入 , 年级人工和超出学院的总人数就不可以 评奖,                              ',
   `count_winning_total` varchar(255) DEFAULT '0' NOT NULL COMMENT '获奖总人数(系统自动计算,学院计算只会计算舍) 学院的子节点 所有人工设定名额和 超出这个值就无法进行人数评奖',
@@ -58,6 +69,10 @@ CREATE TABLE `q_annu_head_count`(
   `first_prize` varchar(255) DEFAULT '0' NOT NULL COMMENT '一等奖人数(只计算名额数量)',
   `second_prize` varchar(255) DEFAULT '0' NOT NULL COMMENT '二等奖人数(只计算名额数量)',
   `third_prize` varchar(255) DEFAULT '0' NOT NULL COMMENT '三等奖人数(只计算名额数量)',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '' COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  `del_flag` char(1) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '0' COMMENT '删除标志（0代表存在 1代表删除）',
   PRIMARY KEY (`annu_head_count_id`) USING BTREE COMMENT
 )ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='年度人数表';
 
@@ -70,6 +85,10 @@ CREATE TABLE `q_annu_prize`(
   `end_time` datetime NOT NULL COMMENT '结束时间',
   `year_type_id` bigint NOT NULL COMMENT '关联学生手册的年度id',
   `grade_level_required` text DEFAULT NULL COMMENT '需要年级[2022级,2021级,2020级]', --因为评奖只有 会 大一到大四才会,只能有3个年级才可以进行,返回列表最新创建年级列表
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '' COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  `del_flag` char(1) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '0' COMMENT '删除标志（0代表存在 1代表删除）',
   PRIMARY KEY (`annu_prize_id`) USING BTREE COMMENT
 )ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='评奖年度表';
 
@@ -93,6 +112,10 @@ CREATE TABLE `q_annu_prize_apply`(
    `physical_test_scores` varchar DEFAULT '0' NOT NULL '体测成绩 (只能导入一次) nacos设置60',
    `credit_credits` varchar DEFAULT '0' NOT NULL '学分积(成绩变化一次计算一次)',
     `average_english_score` varchar DEFAULT '0' NOT NULL '平均英语成绩 nacos设置70',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '' COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  `del_flag` char(1) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '0' COMMENT '删除标志（0代表存在 1代表删除）',
     PRIMARY KEY (`annu_prize_apply_id`) USING BTREE
 )ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='奖学金申请表';
 
@@ -108,7 +131,24 @@ CREATE TABLE `q_scores`(
   `credits` varchar(255) NOT NULL COMMENT '学分 ',
   `grade_category` varchar(255) NOT NULL COMMENT '成绩类别 只有<正考>参与计算 还存在重修',
    `is_credit_credits` char(1) NOT NULL DEFAULT 'N' COMMENT '是否计算学分积 N代表:不计算,Y代表:计算',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '' COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  `del_flag` char(1) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '0' COMMENT '删除标志（0代表存在 1代表删除）',
     PRIMARY KEY (`scores_id`) USING BTREE
 )ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='成绩表';
+
+-- 不参加计算学分积课程
+CREATE TABLE `q_not_credit_credits`(
+  `not_credit_credits_id`  bigint NOT NULL AUTO_INCREMENT COMMENT'不参与计算学分积课程id',
+  `lesson_program_number` varchar(255) NOT NULL COMMENT '课程编号',
+  `course_name` varchar(255) NOT NULL COMMENT '课程名称',
+  `create_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '' COMMENT '创建者',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '' COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  `del_flag` char(1) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT '0' COMMENT '删除标志（0代表存在 1代表删除）',
+  PRIMARY KEY (`not_credit_credits_id`) USING BTREE
+)ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='不参与计算学分积课程';
 
 
