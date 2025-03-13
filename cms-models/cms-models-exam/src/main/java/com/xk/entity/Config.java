@@ -22,7 +22,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("sys_config")
-public class Config  {
+public class Config extends BaseEntity {
 //参数主键
     @TableId
     private Integer configId;
@@ -35,17 +35,7 @@ public class Config  {
     private String configValue;
 //系统内置（Y是 N否）
     private String configType;
-    //创建时间
-    @TableField(fill = FieldFill.INSERT)
-    private Date createTime;
-    //创建人的用户名
-    @TableField(fill = FieldFill.INSERT)
-    private String createBy;
-    //更新时间有数据修改会自动更新
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Date updateTime;
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updateBy;
+
 //备注
     private String remark;
 

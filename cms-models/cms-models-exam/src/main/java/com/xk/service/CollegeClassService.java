@@ -26,7 +26,9 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return
      */
     Response createClass(CreateClassDto createClassDto);
-
+    /**
+     * 查询班级列表
+     */
     PageDTO<CollegeClassVo> exportClass(CollegeClassDto collegeClassDto);
 
     /**

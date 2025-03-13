@@ -57,5 +57,12 @@ public interface UserService extends IService<User> {
      * @return
      */
     boolean getExeclTemplate(@NotNull(message = "type不允许为空") @Min(value = 0,message = "type不允许小于0") @Max(value = 1,message = "type不允许大于1") Integer type, HttpServletResponse response);
+
+    /**
+     *
+     * @param response
+     * @return
+     */
+    boolean getClassExeclTemplate(HttpServletResponse response);
 }
 

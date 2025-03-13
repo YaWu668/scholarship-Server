@@ -20,7 +20,7 @@ import java.util.Date;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("sys_dict_data")
-public class DictData  {
+public class DictData extends BaseEntity {
     //字典编码
     @TableId
     private Long dictCode;
@@ -41,20 +41,6 @@ public class DictData  {
     private String isDefault;
     //状态（0正常 1停用）
     private String status;
-    //创建时间
-    @TableField(fill = FieldFill.INSERT)
-    private Date createTime;
-    //创建人的用户名
-    @TableField(fill = FieldFill.INSERT)
-    private String createBy;
-    //更新时间有数据修改会自动更新
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Date updateTime;
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updateBy;
     //备注
     private String remark;
-
-
-
 }

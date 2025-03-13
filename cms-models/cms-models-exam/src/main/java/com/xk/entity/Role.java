@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("sys_role")
-public class Role  {
+public class Role extends BaseEntity {
 //角色ID
     @TableId
     private Long roleId;
@@ -42,17 +42,6 @@ public class Role  {
 //删除标志（0代表存在 2代表删除）
     @TableLogic(value = "0", delval = "2")
     private String delFlag;
-    //创建时间
-    @TableField(fill = FieldFill.INSERT)
-    private Date createTime;
-    //创建人的用户名
-    @TableField(fill = FieldFill.INSERT)
-    private String createBy;
-    //更新时间有数据修改会自动更新
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Date updateTime;
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updateBy;
 //备注
     private String remark;
 

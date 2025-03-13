@@ -22,7 +22,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("sys_dict_type")
-public class DictType  {
+public class DictType extends BaseEntity {
     //字典主键
     @TableId
     private Long dictId;
@@ -33,17 +33,6 @@ public class DictType  {
     private String dictType;
     //状态（0正常 1停用）
     private String status;
-    //创建时间
-    @TableField(fill = FieldFill.INSERT)
-    private Date createTime;
-    //创建人的用户id
-    @TableField(fill = FieldFill.INSERT)
-    private Long createBy;
-    //更新时间有数据修改会自动更新
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Date updateTime;
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Long updateBy;
     //备注
     private String remark;
 

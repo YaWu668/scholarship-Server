@@ -113,6 +113,7 @@ public class AdminController {
     }
 
     /**
+     * todo 需要重写
      * 班级批量导入学生和老师
      */
     @Log(title = "班级批量导入学生和老师", businessType = BusinessType.IMPORT)
@@ -268,5 +269,15 @@ public class AdminController {
                                         HttpServletResponse response){
         //获取Execl文件模板,0获取绑定和解绑模板,1获取导入用户模板
         return userService.getExeclTemplate(type,response) ?Response.success():Response.error("获取失败");
+    }
+
+
+    /**
+     * 获取Execl文件模板
+     */
+    @GetMapping("/getClassExeclTemplate")
+    public Response<?> getExeclTemplate(
+                                        HttpServletResponse response){
+        return userService.getClassExeclTemplate(response) ?Response.success():Response.error("获取失败");
     }
 }

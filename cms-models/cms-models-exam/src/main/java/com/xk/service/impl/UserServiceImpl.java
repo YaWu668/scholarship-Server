@@ -9,6 +9,7 @@ import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
 import com.cms.common.security.utils.SecurityUtils;
 import com.xk.constant.UserConstant;
+import com.xk.domain.dto.TeacherStudentDto;
 import com.xk.domain.dto.UserBindingRoleDto;
 import com.xk.domain.dto.importUserDto;
 import com.xk.entity.Config;
@@ -59,15 +60,25 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             try {
                 ExcelUtils.write(response, "用户关系绑定或者解绑模板", "模板", UserBindingRoleDto.class, new  ArrayList<>());
             } catch (IOException e) {
-                e.printStackTrace();
+                return false;
             }
         }else if (type ==1){
             try {
                 ExcelUtils.write(response, "创建用户信息模板", "模板", importUserDto.class, new  ArrayList<>());
             } catch (IOException e) {
-                e.printStackTrace();
+                return false;
             }
         }else{
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean getClassExeclTemplate(HttpServletResponse response) {
+        try {
+            ExcelUtils.write(response, "班级批量导入学生和老师(一个班级只能有一个老师)", "模板", TeacherStudentDto.class, new  ArrayList<>());
+        } catch (IOException e) {
             return false;
         }
         return true;

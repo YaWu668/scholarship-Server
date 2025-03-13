@@ -17,6 +17,7 @@ import com.cms.common.security.utils.SecurityUtils;
 import com.cms.system.api.domain.pojo.SysRole;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.cms.system.api.domain.pojo.SysUserRole;
+import com.xk.constant.ClassConstant;
 import com.xk.constant.DictTypeConstant;
 import com.xk.domain.dto.*;
 import com.xk.domain.vo.CollegeClassDetailVo;
@@ -110,15 +111,15 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     @Override
     public PageDTO<CollegeClassVo> exportClass(CollegeClassDto collegeClassDto) {
         //查询学院字典数据
-        Map<String, String> dictMap = dictDataService.lambdaQuery().eq(DictData::getDictType, DictTypeConstant.COLLEGE)
-                .eq(DictData::getStatus, "0").list()
-                .stream().collect(Collectors.toMap(DictData::getDictValue, DictData::getDictLabel));
+//        Map<String, String> dictMap = dictDataService.lambdaQuery().eq(DictData::getDictType, DictTypeConstant.COLLEGE)
+//                .eq(DictData::getStatus, "0").list()
+//                .stream().collect(Collectors.toMap(DictData::getDictValue, DictData::getDictLabel));
         //分页查询
         Page<CollegeClass> page = collegeClassDto.toMpPage();
         //构建查询条件和分页对象
         LambdaQueryWrapper<CollegeClass> wrapper = Wrappers.lambdaQuery(CollegeClass.class)
-                .like(StringUtils.isNotBlank(collegeClassDto.getCollegeName()), CollegeClass::getCollegeName, collegeClassDto.getCollegeName())
-                .eq(collegeClassDto.getCollegeVlaue() != null, CollegeClass::getCollegeVlaue, collegeClassDto.getCollegeVlaue());
+                .like(StringUtils.isNotBlank(collegeClassDto.getCollegeName()), CollegeClass::getCollegeName, collegeClassDto.getCollegeName());
+//                .eq(collegeClassDto.getCollegeVlaue() != null, CollegeClass::getCollegeVlaue, collegeClassDto.getCollegeVlaue());
         //执行分页查询
         this.page(page, wrapper);
         //查询班级学生人数
@@ -132,7 +133,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         }
         return PageDTO.of(page, e -> {
             CollegeClassVo classVo = BeanCopyUtils.copyBean(e, CollegeClassVo.class);
-            classVo.setCollegeLabel(dictMap.get(StrUtil.toString(e.getCollegeVlaue())));
+//            classVo.setCollegeLabel(dictMap.get(StrUtil.toString(e.getCollegeVlaue())));
             classVo.setStudentNum(studentCountMap.getOrDefault(e.getCollegeClassId(), 0));
             classVo.setCreateTime(DateUtil.formatDateTime(e.getCreateTime()));
             return classVo;
@@ -158,6 +159,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         checkEachRowFieldMissing(tsDtos);
         // 查询班级
         List<CollegeClass> collegeClasses = selectCollegeClasses(tsDtos);
+        // key:班级名字 value:班级id
         Map<String, Long> collegeNameMap = collegeClasses.stream().collect(Collectors.toMap(CollegeClass::getCollegeName, CollegeClass::getCollegeClassId));
         // 查询学生老师user数据
         List<SysUser> sysUsers = selectStuTeaUsers(tsDtos);
@@ -168,6 +170,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         checkDuplicate(tsDtos);
         // 校验学生只能绑定一个班级
         checkStudentInOneClass(collegeNameMap, userNameMap, tsDtos);
+        //校验绑定班级只能绑定一个老师不能重复绑定多个老师,所以绑定老师的
+//        checkTeacherInOneClass(collegeNameMap);
         // 写入学生、老师班级对照表
         return saveStudentTeacherClass(tsDtos, collegeNameMap, userNameMap);
     }
@@ -252,11 +256,13 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         teacherPages.getRecords().forEach(t -> t.setClassName(collegeClass.getCollegeName()));
         studentPages.getRecords().forEach(s -> s.setClassName(collegeClass.getCollegeName()));
         // 设置学院名称
-        dictDataService.lambdaQuery().eq(DictData::getDictType, DictTypeConstant.COLLEGE)
-                .eq(DictData::getDictValue, collegeClass.getCollegeVlaue()).oneOpt().ifPresent(d -> {
-                    teacherPages.getRecords().forEach(t -> t.setCollegeName(d.getDictLabel()));
-                    studentPages.getRecords().forEach(s -> s.setCollegeName(d.getDictLabel()));
-                });
+//        dictDataService.lambdaQuery().eq(DictData::getDictType, DictTypeConstant.COLLEGE)
+//                .eq(DictData::getDictValue, collegeClass.getCollegeVlaue())
+//                .oneOpt()//操作: 查询一个
+//                .ifPresent(d -> {
+//                    teacherPages.getRecords().forEach(t -> t.setCollegeName(d.getDictLabel()));
+//                    studentPages.getRecords().forEach(s -> s.setCollegeName(d.getDictLabel()));
+//                });
         // 设置用户状态
         teacherPages.getRecords().forEach(t -> t.setStatusName(UserStatus.getInfoByCode(t.getStatus())));
         studentPages.getRecords().forEach(s -> s.setStatusName(UserStatus.getInfoByCode(s.getStatus())));
@@ -640,18 +646,21 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     /**
-     * 查询班级
+     * 查询班级,
      * @param teacherStudentDtos
-     * @return
+     * @return 返回班级列表(会过滤只有班级类型)
      */
     private List<CollegeClass> selectCollegeClasses(List<TeacherStudentDto> teacherStudentDtos) {
         Set<String> inputCollegeNames = teacherStudentDtos.stream().map(TeacherStudentDto::getCollegeName).collect(Collectors.toSet());
         LambdaQueryWrapper<CollegeClass> wrapper = new LambdaQueryWrapper<>();
-        wrapper.in(CollegeClass::getCollegeName, inputCollegeNames);
+        wrapper.in(CollegeClass::getCollegeName, inputCollegeNames)
+                .eq(CollegeClass::getType, ClassConstant.TYPE_G); //查询类型只能是班级
         List<CollegeClass> collegeClasses = this.list(wrapper);
         // 校验班级是否存在
         List<String> notExistNames = new ArrayList<>();
-        Set<String> dbCollegeNames = collegeClasses.stream().map(CollegeClass::getCollegeName).collect(Collectors.toSet());
+        Set<String> dbCollegeNames = collegeClasses.stream()
+                .map(CollegeClass::getCollegeName)//转为班级名字
+                .collect(Collectors.toSet());
         for (String inputName : inputCollegeNames) {
             if (!dbCollegeNames.contains(inputName)) {
                 notExistNames.add(inputName);
@@ -660,6 +669,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         if (CollUtil.isNotEmpty(notExistNames)) {
             throw new ServiceException("以下班级不存在：" + StrUtil.join("，", notExistNames), 400);
         }
+
+
         return collegeClasses;
     }
 

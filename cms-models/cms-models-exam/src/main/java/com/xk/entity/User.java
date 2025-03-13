@@ -22,7 +22,7 @@ import java.util.Date;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("sys_user")
-public class User  {
+public class User extends BaseEntity {
     //用户ID
     @TableId
     private Long userId;
@@ -62,17 +62,6 @@ public class User  {
     private String loginIp;
     //最后登录时间
     private Date loginDate;
-    //创建时间
-    @TableField(fill = FieldFill.INSERT)
-    private Date createTime;
-    //创建人的用户名
-    @TableField(fill = FieldFill.INSERT)
-    private String createBy;
-    //更新时间有数据修改会自动更新
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Date updateTime;
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updateBy;
     //备注
     private String remark;
     //部门ID

@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("t_year_type")
-public class YearType  {
+public class YearType extends BaseEntity {
     //年度表的id
     @TableId
     private Long yearTypeId;
@@ -33,17 +33,6 @@ public class YearType  {
     private Date endTime;
     //备注
     private String remark;
-    //创建时间
-    @TableField(fill = FieldFill.INSERT)
-    private Date createTime;
-    //创建人的用户id
-    @TableField(fill = FieldFill.INSERT)
-    private Long createBy;
-    //更新时间有数据修改会自动更新
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Date updateTime;
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Long updateBy;
     //删除标志（0代表存在 1代表删除）
     @TableLogic(value = "0", delval = "1")
     private String delFlag;

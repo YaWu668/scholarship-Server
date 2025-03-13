@@ -22,7 +22,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("t_exam_eligibility")
-public class ExamEligibility  {
+public class ExamEligibility extends BaseEntity {
     //考试资格表的id
     @TableId
     private Long examEligibilityId;
@@ -37,18 +37,4 @@ public class ExamEligibility  {
     private Long yearTypeId;
     //年度表的名字
     private String yearTypeName;
-    //创建时间
-    @TableField(fill = FieldFill.INSERT)
-    private Date createTime;
-    //创建人的用户id
-    @TableField(fill = FieldFill.INSERT)
-    private Long createBy;
-    //更新时间有数据修改会自动更新
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Date updateTime;
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private Long updateBy;
-
-
-
 }

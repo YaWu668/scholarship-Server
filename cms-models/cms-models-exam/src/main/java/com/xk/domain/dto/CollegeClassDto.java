@@ -20,9 +20,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 
 public class CollegeClassDto extends PageQuery {
-    //班级的名称, 例如:21612002
+    /**
+     * 班级的名称, 例如:21612002
+     */
     private String collegeName;
     //学院的值(字典值)
-    private Long collegeVlaue;
+//    private Long collegeVlaue;
 
 }
