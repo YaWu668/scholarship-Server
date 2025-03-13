@@ -188,7 +188,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
                 .setIsPass(isPass ? TestPaperIsPassEnum.PASS.getValue() : TestPaperIsPassEnum.NOT_PASS.getValue())
                 .setEndSubmitTime(new Date())
                 .setCreateTime(null)
-                .setUpdateBy(TaskContext.isTaskContext() ? -1L : null)
+                .setUpdateBy(TaskContext.isTaskContext() ? "定时任务" : null)
                 .setUpdateTime(null);
         this.updateById(testPaper);
     }
@@ -812,7 +812,7 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
      */
     private void resetCommonFields(AnswerSheet AnswerSheet) {
         AnswerSheet.setCreateBy(null)
-                .setUpdateTime(null)
+                .setUpdateBy(null)
                 .setCreateBy(null);
     }
 

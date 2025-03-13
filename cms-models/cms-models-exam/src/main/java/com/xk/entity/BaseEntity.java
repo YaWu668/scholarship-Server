@@ -13,6 +13,7 @@ import java.util.Date;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@lombok.experimental.Accessors(chain = true)
 public class BaseEntity {
 
     /**
