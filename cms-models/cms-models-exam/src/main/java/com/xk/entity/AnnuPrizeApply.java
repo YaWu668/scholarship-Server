@@ -1,0 +1,104 @@
+package com.xk.entity;
+
+
+import java.io.Serializable;
+import java.util.Date;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+/**
+ * 奖学金申请表(AnnuPrizeApply)实体类
+ *
+ * @author yawu
+ * @since 2025-03-15 13:35:48
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@lombok.experimental.Accessors(chain = true)
+public class AnnuPrizeApply extends BaseEntity implements Serializable {
+    private static final long serialVersionUID = -1L;
+
+   /**
+    * 奖学金申请表id
+    */
+   @TableId(type = IdType.AUTO)
+   private Long annuPrizeApplyId;
+
+   /**
+    * 评奖年度id
+    */
+    private Long annuPrizeId;
+
+   /**
+    * 学生表的id
+    */
+    private Long studnetUserId;
+
+   /**
+    * 老师表的id
+    */
+    private Long teacherUserId;
+
+   /**
+    * 班级表的id
+    */
+    private Long collegeClassId;
+
+   /**
+    * 年级表的id
+    */
+    private Long gradeId;
+
+   /**
+    * 英语4级证明材料
+    */
+    private String levelUrl;
+
+   /**
+    * 0:驳回(根据条件系统自动判断,不合格直接驳回,老师也可以手动添加为通过) 1:未申请 2:已申请 3:锁定(辅导员手动剔除一些特殊) 4:通过(也可以手动剔除为驳回) 5:学院审核 6:学校审核 7.申请成功
+    */
+    private String status;
+
+   /**
+    * 德育分 nacos设置85
+    */
+    private String moralEducationPoints;
+
+   /**
+    * 是否挂科 N无挂科 Y有挂科 (无挂科/缓考(个人原因)/旷考/补考/取消),根据导入分数进行判断,有就直接写为Y,或者手动加入成绩
+    */
+    private String isFail;
+
+   /**
+    * 违纪情况,只要有违纪记录,存在不可以评奖
+    */
+    private String disciplinary;
+
+   /**
+    * 体测成绩 (只能导入一次) nacos设置60
+    */
+    private String physicalTestScores;
+
+   /**
+    * 学分积(成绩变化一次计算一次)
+    */
+    private String creditCredits;
+
+   /**
+    * 平均英语成绩 nacos设置70
+    */
+    private String averageEnglishScore;
+
+   /**
+    * 删除标志（0代表存在 1代表删除）
+    */
+    @TableLogic(value = "0", delval = "1")
+   private String delFlag;
+}
+

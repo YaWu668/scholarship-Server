@@ -19,7 +19,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("t_college_class")
-public class CollegeClass extends BaseEntity{
+public class CollegeClass extends BaseEntity implements Serializable{
+    private static final long serialVersionUID = 1L;
     /**
      * 班级表的id(新名字:节点ID)
      */
