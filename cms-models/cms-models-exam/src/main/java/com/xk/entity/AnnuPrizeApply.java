@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
  * 奖学金申请表(AnnuPrizeApply)实体类
  *
  * @author yawu
- * @since 2025-03-15 13:35:48
+ * @since 2025-03-15 17:39:16
  */
 @Data
 @NoArgsConstructor
@@ -56,12 +56,32 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     private Long gradeId;
 
    /**
-    * 英语4级证明材料
+    * 4级分数(从用户表当中cv),修改时候同时修改用户表的4级成绩
+    */
+    private String englishLevelFour;
+
+   /**
+    * 是否申请修改成绩 0:申请失败(可以重复申请) 1:表示: 没有申请  2:有申请   3:申请成功
+    */
+    private String isUpdateGrade;
+
+   /**
+    * 修改备注(老师对学生的申请修改的备注)
+    */
+    private String updateRemark;
+
+   /**
+    * 修改成绩材料说明
+    */
+    private String material;
+
+   /**
+    * 成绩修改材料证明 URL存储示例: ["URL1","URL2"]
     */
     private String levelUrl;
 
    /**
-    * 0:驳回(根据条件系统自动判断,不合格直接驳回,老师也可以手动添加为通过) 1:未申请 2:已申请 3:锁定(辅导员手动剔除一些特殊) 4:通过(也可以手动剔除为驳回) 5:学院审核 6:学校审核 7.申请成功
+    * 0:驳回(根据条件系统自动判断,不合格直接驳回,老师也可以手动添加为通过) 1:未申请 2:已申请(没有问题申请)  3:通过(也可以手动剔除为驳回) 4:学院审核 5:学校审核 6.申请成功
     */
     private String status;
 
@@ -98,7 +118,7 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
    /**
     * 删除标志（0代表存在 1代表删除）
     */
-    @TableLogic(value = "0", delval = "1")
+   @TableLogic(value = "0", delval = "1")
    private String delFlag;
 }
 
