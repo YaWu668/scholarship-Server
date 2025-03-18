@@ -41,13 +41,5 @@ public class CollegeClass extends BaseEntity implements Serializable{
      * 班级的名称, (新名称:节点名称)
      */
     private String collegeName;
-    /**
-     * 删除标志(0表示:未删除  1表示:已删除)
-     */
-    @TableLogic(value = "0", delval = "1")
-    private String delFlag;
-
-
-
 
 }

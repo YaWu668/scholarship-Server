@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
  * 奖学金申请表(AnnuPrizeApply)实体类
  *
  * @author yawu
- * @since 2025-03-15 17:39:16
+ * @since 2025-03-18 16:34:40
  */
 @Data
 @NoArgsConstructor

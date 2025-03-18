@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
  * 评奖年度表(AnnuPrize)实体类
  *
  * @author yawu
- * @since 2025-03-15 13:34:39
+ * @since 2025-03-18 16:34:34
  */
 @Data
 @NoArgsConstructor

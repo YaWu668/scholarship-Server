@@ -9,7 +9,11 @@ import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.entity.CollegeClass;
+import com.xk.pojo.vo.TreeNode;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+
 
 
 /**
@@ -19,6 +23,34 @@ import org.springframework.web.multipart.MultipartFile;
  * @since 2024-12-14 23:59:51
  */
 public interface CollegeClassService extends IService<CollegeClass> {
+    /**
+     * 获取当前用户节点(包括父节点,和自己在子节点 )
+     * @return 拥有的节点和所有对应父节点(老师和学院都可以使用这个方法,已经去重,并且构建好结构)
+     */
+    List<TreeNode> getOwnAllNode();
+
+    /**
+     * 获取全部节点(是管理员才可以调用这个方法,但是没有代码限制)
+     * @return
+     */
+    List<TreeNode> getALLNode();
+
+    /**
+     * 删除节点,判断是否存在子节点,存在可以删除<br>
+     * 删除失败会抛出异常
+     * @param nodeId 要删除节点id
+     */
+     void deleteNode(Long nodeId);
+
+
+    /**
+     * 传入学生id集合判断,是否属于当前老师的学生<br/>
+     * 传入的学生id不存在就会抛出异常<br/>
+     * 还有不是老师绑定的学生也会抛出异常
+     */
+    void checkStudentTeacherRole(List<Long> studentIds);
+
+
 
     /**
      * 创建班级

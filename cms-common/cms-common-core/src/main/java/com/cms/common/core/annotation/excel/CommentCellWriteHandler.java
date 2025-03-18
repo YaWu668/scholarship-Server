@@ -24,7 +24,6 @@ import java.util.Objects;
  * Excel导出批注处理类
  * 负责处理Excel导出时单元格的批注
  *
- * @author 邓志军
  * @date 2024年9月5日11:01:23
  */
 public class CommentCellWriteHandler implements CellWriteHandler {

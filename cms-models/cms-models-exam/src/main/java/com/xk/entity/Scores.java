@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
  * 成绩表(Scores)实体类
  *
  * @author yawu
- * @since 2025-03-15 13:37:47
+ * @since 2025-03-18 16:34:57
  */
 @Data
 @NoArgsConstructor

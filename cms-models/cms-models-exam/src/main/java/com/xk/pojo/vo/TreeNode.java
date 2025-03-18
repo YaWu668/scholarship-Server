@@ -1,12 +1,17 @@
 package com.xk.pojo.vo;
 
+import com.xk.entity.BaseEntity;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @Data
-public class TreeNode {
+@AllArgsConstructor
+@lombok.NoArgsConstructor
+@lombok.experimental.Accessors(chain = true)
+public class TreeNode extends BaseEntity {
     /**
      * 当前节点id
      */

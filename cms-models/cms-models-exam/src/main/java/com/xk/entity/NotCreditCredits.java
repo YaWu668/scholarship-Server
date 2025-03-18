@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
  * 不参与计算学分积课程(NotCreditCredits)实体类
  *
  * @author yawu
- * @since 2025-03-15 13:36:51
+ * @since 2025-03-18 16:34:51
  */
 @Data
 @NoArgsConstructor

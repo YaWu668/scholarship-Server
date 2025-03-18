@@ -29,8 +29,10 @@ import com.xk.entity.StudentClass;
 import com.xk.entity.TeacherClass;
 import com.xk.enums.SysRoleEnum;
 import com.xk.mapper.CollegeClassMapper;
+import com.xk.pojo.vo.TreeNode;
 import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
+import com.xk.utils.TreeUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,7 +52,10 @@ import java.util.stream.Collectors;
 @Service("collegeClassService")
 @RequiredArgsConstructor
 public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, CollegeClass> implements CollegeClassService {
-
+    /**
+     * 学校结构的mapp
+     */
+    private final CollegeClassMapper baseMapper;
     /**
      * 角色服务
      */
@@ -80,6 +85,86 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * 老师班级对照表
      */
     private final TeacherClassService teacherClassService;
+
+
+    @Transactional
+    @Override
+    public void deleteNode(Long nodeId) {
+        // 1. 检查节点是否存在（可选）
+        CollegeClass node = this.getById(nodeId);
+        if (node == null) {
+            throw new IllegalArgumentException("节点不存在");
+        }
+
+        // 2. 检查是否有子节点
+        int childCount = baseMapper.countChildrenByParentId(nodeId);
+        if (childCount > 0) {
+            throw new IllegalStateException("无法删除，该节点存在子节点");
+        }
+        // 3. 执行删除
+        int i = baseMapper.deleteById(nodeId);
+        if (i == 0) {
+            throw new ServiceException("删除失败");
+        }
+    }
+
+    @Override
+    public void checkStudentTeacherRole(List<Long> studentIds) {
+        List<String> erroeMessages = new ArrayList<>();
+        Long userId = SecurityUtils.getUserId();//当前用户id
+        //1.校验学生id是否存在
+        HashSet<Long> idSet = new HashSet<>(studentIds);//去重
+        List<SysUser> studentUser = sysUserService.listByIds(idSet);
+        studentUser.forEach(student -> {
+            if(!idSet.contains(student.getUserId())){
+                erroeMessages.add("用户id为" + student.getUserId() + "的用户不存在");
+            }
+        });
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException(StrUtil.join("\n", erroeMessages));
+        }
+        //2.学生是否为老师的学生
+        List<Long> myStudentIdList = baseMapper.getStudentIdsByTeacherIdAndStudentIds(userId, idSet);
+        Set<Long> set = myStudentIdList.stream().collect(Collectors.toSet());//转换set
+        studentUser.forEach(user -> {//遍历传入用户集合,进行判断是否和老师存在绑定关系,不存在记录抛出异常
+            if (!set.contains(user.getUserId())) {
+                erroeMessages.add(user.getNickName());
+            }
+        });
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException("这些不是你的学生,不能进行操作:"+StrUtil.join("\n", erroeMessages));
+        }
+    }
+
+    @Override
+    public List<TreeNode> getOwnAllNode() {
+        //1.调用mapp方法从老师组和学院获取对应节点
+        Long userId = SecurityUtils.getUserId();
+        List<CollegeClass> node1 = baseMapper.getInstituteLinkNodeByUserId(userId);//学院组
+        List<CollegeClass> node2 = baseMapper.getTeacherLinkNodeByUserId(userId);//老师组
+        if (CollUtil.isNotEmpty(node1) || CollUtil.isNotEmpty(node2)) {
+            //去重
+            // 合并两个列表并根据 collegeClassId 去重
+            List<CollegeClass> mergedList = new ArrayList<>(node1);
+            mergedList.addAll(node2);
+
+            List<CollegeClass> distinctList = mergedList.stream()
+                    // 使用Map特性去重,vlaue存在实体类,
+                    .collect(Collectors.toMap(CollegeClass::getCollegeClassId, c -> c, (c1, c2) -> c1))
+                    // 转换为List
+                    .values()
+                    .stream()
+                    .collect(Collectors.toList());
+            return TreeUtil.buildTree(distinctList);
+        }
+        return Collections.emptyList();
+    }
+
+    @Override
+    public List<TreeNode> getALLNode() {
+        List<CollegeClass> collegeClasses = baseMapper.getALLNode();
+        return Collections.emptyList();
+    }
 
     @Override
     @Transactional
