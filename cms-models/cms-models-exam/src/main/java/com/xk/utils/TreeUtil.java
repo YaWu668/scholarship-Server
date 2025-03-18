@@ -20,11 +20,7 @@ public class TreeUtil {
 
         // 创建所有节点并存储到Map
         for (CollegeClass entity : nodes) {
-            TreeNode node = new TreeNode();
-            node.setId(entity.getCollegeClassId());
-            node.setParentId(entity.getParentId());
-            node.setLabel(entity.getCollegeName());
-            node.setType(entity.getType());
+            TreeNode node  = toNodeCollection(entity);
             nodeMap.put(node.getId(), node);
         }
 
@@ -44,6 +40,22 @@ public class TreeUtil {
         sortTree(tree);
 
         return tree;
+    }
+
+    public static TreeNode toNodeCollection(CollegeClass entity) {
+        if (entity == null) {
+            return null;
+        }
+        TreeNode treeNode = new TreeNode();
+        treeNode.setId(entity.getCollegeClassId());
+        treeNode.setParentId(entity.getParentId());
+        treeNode.setType(entity.getType());
+        treeNode.setLabel(entity.getCollegeName());
+        treeNode.setCreateBy(entity.getCreateBy())
+                .setCreateTime(entity.getCreateTime())
+                .setUpdateBy(entity.getUpdateBy())
+                .setUpdateTime(entity.getUpdateTime());
+        return treeNode;
     }
 
     /**

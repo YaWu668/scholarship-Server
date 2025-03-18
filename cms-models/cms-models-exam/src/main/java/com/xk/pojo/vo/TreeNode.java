@@ -32,4 +32,6 @@ public class TreeNode extends BaseEntity {
      * 当前节点子节点
      */
     private List<TreeNode> children = new ArrayList<>();
+
+
 }
