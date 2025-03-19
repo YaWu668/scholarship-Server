@@ -31,9 +31,9 @@ public interface CollegeClassService extends IService<CollegeClass> {
 
     /**
      * 获取全部节点(是管理员才可以调用这个方法,但是没有代码限制)
-     * @return
+     * @return 全部节点的集合,没有构建树结构
      */
-    List<TreeNode> getALLNode();
+    List<CollegeClass>  getALLNode();
 
     /**
      * 删除节点,判断是否存在子节点,存在可以删除<br>
@@ -47,10 +47,38 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * 传入学生id集合判断,是否属于当前老师的学生<br/>
      * 传入的学生id不存在就会抛出异常<br/>
      * 还有不是老师绑定的学生也会抛出异常
+     * @param studentIds 学生id集合
      */
     void checkStudentTeacherRole(List<Long> studentIds);
 
+    /**
+     * 判断传入的学生id集合是不是,当前学院人员的学生<br/>
+     * 传入的学生id不存在就会抛出异常<br/>
+     * 还有不是学院绑定的学生也会抛出异常
+     * @param studentIds 学生id集合
+     */
+    void checkStudentBingding(List<Long> studentIds);
 
+
+    /**
+     * 当前用户(老师) 获取自己绑定班级
+     * @return 如果没有绑定班级就返回空集合
+     */
+    List<Long> teacherGetClassIds();
+
+    /**
+     * 传入班级id判断有没有绑定老师
+     * @param collegeClassId 班级id
+     * @return 绑定老师返回true,没有绑定老师返回false
+     */
+    boolean checkClassBingding(Long collegeClassId);
+
+    /**
+     * 传入学生id判断有没有绑定班级
+     * @param studentId 学生id
+     * @return 绑定班级返回true,没有绑定班级返回false
+     */
+    boolean checkStudentBingding(Long studentId);
 
     /**
      * 创建班级

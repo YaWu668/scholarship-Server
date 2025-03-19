@@ -110,6 +110,10 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     @Override
     public void checkStudentTeacherRole(List<Long> studentIds) {
+        //参数校验
+        if (CollUtil.isEmpty(studentIds)) {
+            throw new ServiceException("参数不能为空");
+        }
         List<String> erroeMessages = new ArrayList<>();
         Long userId = SecurityUtils.getUserId();//当前用户id
         //1.校验学生id是否存在
@@ -137,6 +141,66 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
+    public void checkStudentBingding(List<Long> studentIds) {
+        //参数校验
+        if (CollUtil.isEmpty(studentIds)) {
+            throw new ServiceException("参数不能为空");
+        }
+        List<String> erroeMessages = new ArrayList<>();
+        Long userId = SecurityUtils.getUserId();//当前用户id
+        //1.校验学生id是否存在
+        HashSet<Long> idSet = new HashSet<>(studentIds);//去重
+        List<SysUser> studentUser = sysUserService.listByIds(idSet);
+        studentUser.forEach(student -> {
+            if(!idSet.contains(student.getUserId())){
+                erroeMessages.add("用户id为" + student.getUserId() + "的用户不存在");
+            }
+        });
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException(StrUtil.join("\n", erroeMessages));
+        }
+        //2.学生是否为学院人员下面的学生
+        List<Long> myStudentIdList = baseMapper.getStudentIdsByInstituteIdAndStudentIds(userId, idSet);
+        Set<Long> set = myStudentIdList.stream().collect(Collectors.toSet());//转换set
+        studentUser.forEach(user -> {//遍历传入用户集合,进行判断是否是学院下面的学生,不存在记录抛出异常
+            if (!set.contains(user.getUserId())) {
+                erroeMessages.add(user.getNickName());
+            }
+        });
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException("这些不是你的学生,不能进行操作:"+StrUtil.join("\n", erroeMessages));
+        }
+    }
+
+    @Override
+    public List<Long> teacherGetClassIds() {
+        List<TeacherClass> list = teacherClassService.list(new LambdaQueryWrapper<TeacherClass>().eq(TeacherClass::getUserId, SecurityUtils.getUserId()));
+        return list==null?
+                Collections.emptyList():
+                list.stream()
+                        .map(TeacherClass::getCollegeClassId)
+                        .collect(Collectors.toList());
+    }
+
+    @Override
+    public boolean checkClassBingding(Long collegeClassId) {
+        if(collegeClassId == null){
+            throw new ServiceException("参数不能为空");
+        }
+        int i= baseMapper.checkClassBingding( collegeClassId);
+        return i > 0;
+    }
+
+    @Override
+    public boolean checkStudentBingding(Long studentId) {
+        if(studentId == null){
+            throw new ServiceException("参数不能为空");
+        }
+        int i= baseMapper.checkStudentBingding( studentId);
+        return i>0;
+    }
+
+    @Override
     public List<TreeNode> getOwnAllNode() {
         //1.调用mapp方法从老师组和学院获取对应节点
         Long userId = SecurityUtils.getUserId();
@@ -161,9 +225,9 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
-    public List<TreeNode> getALLNode() {
+    public List<CollegeClass>  getALLNode() {
         List<CollegeClass> collegeClasses = baseMapper.getALLNode();
-        return Collections.emptyList();
+        return collegeClasses;
     }
 
     @Override
