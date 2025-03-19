@@ -8,6 +8,7 @@ import com.xk.domain.dto.CreateClassDto;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
+import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
 import com.xk.pojo.vo.TreeNode;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,6 +24,12 @@ import java.util.List;
  * @since 2024-12-14 23:59:51
  */
 public interface CollegeClassService extends IService<CollegeClass> {
+    /**
+     * 全角色(学生除外)获取树结构节点
+     * @return
+     */
+    List<TreeNode> getTreeNode();
+
     /**
      * 获取当前用户节点(包括父节点,和自己在子节点 )
      * @return 拥有的节点和所有对应父节点(老师和学院都可以使用这个方法,已经去重,并且构建好结构)
@@ -80,6 +87,15 @@ public interface CollegeClassService extends IService<CollegeClass> {
      */
     boolean checkStudentBingding(Long studentId);
 
+
+    /**
+     * 从结构树关系查询用户信息
+     * @param userName 账号
+     * @param nickName 姓名
+     * @return 用户信息集合
+     */
+    List<TreeNodeUserVO> selectUser(String userName, String nickName);
+
     /**
      * 创建班级
      * @param createClassDto
@@ -120,5 +136,7 @@ public interface CollegeClassService extends IService<CollegeClass> {
     CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId, String teacherUserName, String teacherNickName,
                                                    Integer teacherPageNum, Integer teacherPageSize, String studentUserName,
                                                    String studentNickName, Integer studentPageNum, Integer studentPageSize);
+
+
 }
 

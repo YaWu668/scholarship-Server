@@ -8,7 +8,7 @@ import com.xk.pojo.vo.TreeNode;
 import java.util.*;
 import java.util.stream.Collectors;
 
-public class TreeUtil {
+public class MyTreeUtil {
 
     /**
      * 将平面列表转换为树形结构

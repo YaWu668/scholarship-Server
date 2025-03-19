@@ -3,6 +3,7 @@ package com.xk.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.lang.Assert;
+import cn.hutool.core.lang.tree.TreeUtil;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.excel.util.StringUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -23,6 +24,7 @@ import com.xk.domain.dto.*;
 import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.SysUserVo;
+import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
 import com.xk.entity.DictData;
 import com.xk.entity.StudentClass;
@@ -32,7 +34,7 @@ import com.xk.mapper.CollegeClassMapper;
 import com.xk.pojo.vo.TreeNode;
 import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
-import com.xk.utils.TreeUtil;
+import com.xk.utils.MyTreeUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -201,6 +203,23 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
+    public List<TreeNodeUserVO> selectUser(String userName, String nickName) {
+        List<TreeNodeUserVO> userVOS = baseMapper.searchPaginationUsers(userName, nickName);
+        return CollUtil.isEmpty(userVOS)? Collections.emptyList():userVOS;
+    }
+
+    @Override
+    public List<TreeNode> getTreeNode() {
+        //1.判断是不是管理员
+        if (hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)){
+            //管理员获取全部节点
+            return MyTreeUtil.buildTree(this.getALLNode());
+        }
+        //2.不是管理员，获取对应节点
+        return this.getOwnAllNode();
+    }
+
+    @Override
     public List<TreeNode> getOwnAllNode() {
         //1.调用mapp方法从老师组和学院获取对应节点
         Long userId = SecurityUtils.getUserId();
@@ -219,7 +238,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
                     .values()
                     .stream()
                     .collect(Collectors.toList());
-            return TreeUtil.buildTree(distinctList);
+            return MyTreeUtil.buildTree(distinctList);
         }
         return Collections.emptyList();
     }
@@ -825,9 +844,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     /**
      * 判断当前用户是否有角色
-     * @param sysRoles
-     * @param userRole
-     * @return
+     * @param sysRoleEnums 角色枚举
+     * @return true(有)/false(无)
      */
     private boolean hasRole(SysRoleEnum... sysRoleEnums) {
         LambdaQueryWrapper<SysUserRole> userRoleWrapper = new LambdaQueryWrapper<>();
@@ -846,9 +864,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     /**
      * 查询用户角色键
-     * @param userIds
-     * @param userRole
-     * @return
+     * @param userIds 用户id集合
+     * @return 用户角色键集合
      */
     private Map<Long, Set<String>> selectUserRoleKeys(Set<Long> userIds) {
         Map<Long, Set<String>> userRoleKeyMap = new HashMap<>();
