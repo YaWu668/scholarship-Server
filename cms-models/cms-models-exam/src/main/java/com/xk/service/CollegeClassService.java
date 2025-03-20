@@ -10,6 +10,7 @@ import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
+import com.xk.enums.NodeType;
 import com.xk.pojo.vo.TreeNode;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -95,6 +96,17 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return 用户信息集合
      */
     List<TreeNodeUserVO> selectUser(String userName, String nickName);
+
+    /**
+     *
+     * 根据节点id进行查询用户
+     * @param nodeId 节点id
+     * @param nodeType 节点类型,只能C和G类型
+     * @param userName 账号搜索
+     * @param nickName 名字搜索
+     * @return 用户列表
+     */
+    List<TreeNodeUserVO> listUsersByNode(Long nodeId, NodeType nodeType, String userName, String nickName);
 
     /**
      * 创建班级

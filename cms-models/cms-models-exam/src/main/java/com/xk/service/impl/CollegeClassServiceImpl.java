@@ -29,6 +29,7 @@ import com.xk.entity.CollegeClass;
 import com.xk.entity.DictData;
 import com.xk.entity.StudentClass;
 import com.xk.entity.TeacherClass;
+import com.xk.enums.NodeType;
 import com.xk.enums.SysRoleEnum;
 import com.xk.mapper.CollegeClassMapper;
 import com.xk.pojo.vo.TreeNode;
@@ -206,6 +207,18 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     public List<TreeNodeUserVO> selectUser(String userName, String nickName) {
         List<TreeNodeUserVO> userVOS = baseMapper.searchPaginationUsers(userName, nickName);
         return CollUtil.isEmpty(userVOS)? Collections.emptyList():userVOS;
+    }
+
+    @Override
+    public List<TreeNodeUserVO> listUsersByNode(Long nodeId, NodeType nodeType, String userName, String nickName) {
+        // 根据节点类型选择不同的关联表逻辑
+        if (nodeType == NodeType.COLLEGE) { // C类型节点
+            List<TreeNodeUserVO> userVOS = baseMapper.selectInstituteUsers(nodeId, userName, nickName);
+            return CollUtil.isEmpty(userVOS)? Collections.emptyList():userVOS;
+        } else { // G类型节点
+            List<TreeNodeUserVO> userVOS = baseMapper.selectTeacherAndStudents(nodeId, userName, nickName);
+            return CollUtil.isEmpty(userVOS)? Collections.emptyList():userVOS;
+        }
     }
 
     @Override

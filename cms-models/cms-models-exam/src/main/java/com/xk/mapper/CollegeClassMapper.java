@@ -168,6 +168,81 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             @Param("nickName") String nickName
     );
 
+    @Select(    "<script>" +
+                "    SELECT \n" +
+            "        u.user_id,\n" +
+            "        MAX(u.user_name) AS user_name,\n" +
+            "        MAX(u.nick_name) AS nick_name,\n" +
+            "        MAX(u.status) AS status,\n" +
+            "        MAX(cc.college_name) AS college_or_class_name,\n" +
+            "        'institute' AS user_type,\n" +
+            "        GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.role_sort SEPARATOR ', ') AS roles\n" +
+            "    FROM sys_user u\n" +
+            "    JOIN t_institute_class ic ON u.user_id = ic.user_id\n" +
+            "    JOIN t_college_class cc ON ic.college_class_id = cc.college_class_id\n" +
+            "    JOIN sys_user_role ur ON u.user_id = ur.user_id\n" +
+            "    JOIN sys_role r ON ur.role_id = r.role_id AND r.status = '0' AND r.del_flag = '0'\n" +
+            "    WHERE \n" +
+            "        cc.college_class_id = #{nodeId}  -- 关键过滤条件\n" +
+            "        AND cc.type = 'C'\n" +
+            "        AND u.status = '0'\n" +
+            "        <if test='userName != null and userName != \"\"'> AND u.user_name LIKE CONCAT('%', #{userName}, '%') </if>\n" +
+            "        <if test='nickName != null and nickName != \"\"'> AND u.nick_name LIKE CONCAT('%', #{nickName}, '%') </if>\n" +
+            "    GROUP BY u.user_id\n" +
+            "    ORDER BY roles ASC "+ //-- 按角色排序
+                "</script>")
+    List<TreeNodeUserVO> selectInstituteUsers(@Param("nodeId")Long nodeId,@Param("userName") String userName,@Param("nickName") String nickName);
+    @Select("<script>"+
+            " SELECT * FROM (\n" +
+            // -- 学生部分
+            "        SELECT \n" +
+            "            u.user_id,\n" +
+            "            MAX(u.user_name) AS user_name,\n" +
+            "            MAX(u.nick_name) AS nick_name,\n" +
+            "            MAX(u.status) AS status,\n" +
+            "            MAX(cc.college_name) AS college_or_class_name,\n" +
+            "            'student' AS user_type,\n" +
+            "            GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.role_sort SEPARATOR ', ') AS roles\n" +
+            "        FROM sys_user u\n" +
+            "        JOIN t_student_class sc ON u.user_id = sc.user_id\n" +
+            "        JOIN t_college_class cc ON sc.college_class_id = cc.college_class_id\n" +
+            "        JOIN sys_user_role ur ON u.user_id = ur.user_id\n" +
+            "        JOIN sys_role r ON ur.role_id = r.role_id AND r.status = '0' AND r.del_flag = '0'\n" +
+            "        WHERE \n" +
+            "            cc.college_class_id = #{nodeId}  -- 关键过滤条件\n" +
+            "            AND cc.type = 'G'\n" +
+            "            AND u.status = '0'\n" +
+            "            <if test='userName != null and userName != \"\"'> AND u.user_name LIKE CONCAT('%', #{userName}, '%') </if>\n" +
+            "            <if test='nickName != null and nickName != \"\"'> AND u.nick_name LIKE CONCAT('%', #{nickName}, '%') </if>\n" +
+            "        GROUP BY u.user_id\n" +
+            "        \n" +
+            "        UNION ALL\n" +
+            "        \n" +
+            // -- 教师部分
+            "        SELECT \n" +
+            "            u.user_id,\n" +
+            "            MAX(u.user_name) AS user_name,\n" +
+            "            MAX(u.nick_name) AS nick_name,\n" +
+            "            MAX(u.status) AS status,\n" +
+            "            MAX(cc.college_name) AS college_or_class_name,\n" +
+            "            'teacher' AS user_type,\n" +
+            "            GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.role_sort SEPARATOR ', ') AS roles\n" +
+            "        FROM sys_user u\n" +
+            "        JOIN t_teacher_class tc ON u.user_id = tc.user_id\n" +
+            "        JOIN t_college_class cc ON tc.college_class_id = cc.college_class_id\n" +
+            "        JOIN sys_user_role ur ON u.user_id = ur.user_id\n" +
+            "        JOIN sys_role r ON ur.role_id = r.role_id AND r.status = '0' AND r.del_flag = '0'\n" +
+            "        WHERE \n" +
+            "            cc.college_class_id = #{nodeId}  -- 关键过滤条件\n" +
+            "            AND cc.type = 'G'\n" +
+            "            AND u.status = '0'\n" +
+            "            <if test='userName != null and userName != \"\"'> AND u.user_name LIKE CONCAT('%', #{userName}, '%') </if>\n" +
+            "            <if test='nickName != null and nickName != \"\"'> AND u.nick_name LIKE CONCAT('%', #{nickName}, '%') </if>\n" +
+            "        GROUP BY u.user_id\n" +
+            "    ) AS combined\n" +
+            "    ORDER BY roles DESC, user_type "+ // -- 先按角色排序，再按用户类型排序
+            "</script>")
+    List<TreeNodeUserVO> selectTeacherAndStudents(@Param("nodeId") Long nodeId,@Param("userName") String userName,@Param("nickName") String nickName);
     /**
      * 根据用户Id从老师组获取关联班级及其所有父级路径
      */
@@ -254,6 +329,8 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "</script>")
     List<Long> getStudentIdsByInstituteIdAndStudentIds(@Param("Institute") Long Institute, @Param("studentIds") Collection<Long> studentIds);
 
+
+
     /**
      * 节点传入节点是否存在子节点
      * @param nodeId 要节点是否存在子节点的节点id
@@ -299,5 +376,8 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "WHERE\n" +
             "user_id = #{studentId}")
     int checkStudentBingding(@Param("studentId") Long studentId);
+
+
+
 }
 

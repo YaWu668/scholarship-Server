@@ -1,16 +1,20 @@
 package com.xk.control;
 
+import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.web.controller.BaseController;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.core.web.page.TableDataInfo;
 import com.xk.domain.vo.TreeNodeUserVO;
+import com.xk.enums.NodeType;
 import com.xk.pojo.vo.TreeNode;
 import com.xk.service.CollegeClassService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.validation.constraints.Pattern;
 import java.util.List;
 
 /**
@@ -42,6 +46,36 @@ public class SchoolController extends BaseController {
     public Response<TableDataInfo<TreeNodeUserVO>> selectUser(String userName, String nickName) {
         this.startPage();
         List<TreeNodeUserVO> list= collegeClassService.selectUser(userName, nickName);
+        return this.getDataTable(list);
+    }
+
+    /**
+     * 根据节点id进行查询用户
+     * @param nodeId 节点id
+     * @param nodeType 节点类型,只能C和G类型
+     * @param userName 账号搜索
+     * @param nickName 名字搜索
+     * @return 用户列表
+     */
+    @GetMapping("/listUsersByNode")
+    public Response<TableDataInfo<TreeNodeUserVO>> listUsersByNode(
+            @RequestParam Long nodeId,
+            @RequestParam @Pattern(regexp = "[CG]", message = "节点类型只能是C或G") String nodeType,
+            @RequestParam(required = false) String userName,
+            @RequestParam(required = false) String nickName
+    ) {
+        // 参数校验
+        if (!"C".equals(nodeType) && !"G".equals(nodeType)) {
+            throw new ServiceException("节点类型参数错误");
+        }
+        if (nodeId == null || nodeId <= 0) {
+            throw new ServiceException("节点id参数错误");
+        }
+        this.startPage();
+        List<TreeNodeUserVO> list = collegeClassService
+                .listUsersByNode(nodeId,
+                        "C".equals(nodeType)? NodeType.COLLEGE : NodeType.GRADE
+                        , userName, nickName);
         return this.getDataTable(list);
     }
 
