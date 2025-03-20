@@ -413,5 +413,26 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
      */
     @Select("SELECT COUNT(*) FROM t_college_class WHERE type = #{type} AND college_name = #{name}")
     boolean existsByTypeAndName(@Param("type") char type, @Param("name") String name);
+
+    /**
+     * 根据节点id查询学生数量(不能查询班级类型的节点)
+     * @param nodeId 节点id
+     * @return 学生数量
+     */
+    @Select("WITH RECURSIVE cte AS (\n" +
+            "    SELECT college_class_id, parent_id, type\n" +
+            "    FROM t_college_class\n" +
+            "    WHERE parent_id = #{nodeId}\n" + // -- 替换为传入的节点ID
+            "    UNION ALL\n" +
+            "    SELECT c.college_class_id, c.parent_id, c.type\n" +
+            "    FROM t_college_class c\n" +
+            "    INNER JOIN cte ON c.parent_id = cte.college_class_id\n" +
+            ")\n" +
+            "SELECT COUNT(DISTINCT sc.user_id) AS total_students\n" +
+            "FROM cte\n" +
+            "JOIN t_student_class sc ON cte.college_class_id = sc.college_class_id\n" +
+            "WHERE cte.type = 'G';\n" +
+            "\n")
+    Long getStudentCountByNodeId(@Param("nodeId") Long nodeId);
 }
 

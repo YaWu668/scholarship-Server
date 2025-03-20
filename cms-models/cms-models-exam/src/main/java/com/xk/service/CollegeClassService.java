@@ -30,6 +30,15 @@ import java.util.List;
  * @since 2024-12-14 23:59:51
  */
 public interface CollegeClassService extends IService<CollegeClass> {
+
+    /**
+     * 传入节点id获取当前节点下面绑定学生总人
+     * @param nodeId 节点id
+     * @param nodeType 节点类型
+     * @return 学生总人
+     */
+    Long getStudentCountByNodeId(Long nodeId, NodeType nodeType);
+
     /**
      * 全角色(学生除外)获取树结构节点
      * @return
@@ -102,6 +111,7 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return 用户信息集合
      */
     List<TreeNodeUserVO> selectUser(String userName, String nickName);
+
 
     /**
      * 创建节点

@@ -106,6 +106,17 @@ public class SchoolController extends BaseController {
     }
 
 
+    /**
+     * 传入节点id获取当前节点下面绑定学生总人
+     * @param nodeId 节点id
+     * @param nodeType 节点类型: C:学院,Y:年级,M:专业,G:班级
+     * @return
+     */
+    @GetMapping("/getStudentCountByNodeId")
+    @Log(title = "获取当前节点下面绑定学生总人", businessType = BusinessType.OTHER)
+    public Response<Long> getStudentCountByNodeId(Long nodeId,String nodeType){
+        return Response.success(collegeClassService.getStudentCountByNodeId(nodeId,NodeType.fromCode(nodeType)));
+    }
 
 
 }

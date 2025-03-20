@@ -744,6 +744,26 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
+    public Long getStudentCountByNodeId(Long nodeId, NodeType nodeType) {
+        //1.获取节点判断是否存在
+        CollegeClass byId = this.getById(nodeId);
+        if(byId == null){
+            throw new ServiceException("节点不存在");
+        }
+        if (nodeType != NodeType.fromCode(byId.getType())) {
+            throw new ServiceException("你查询类型节点和数据库存在类型节点不一致");
+        }
+        if(nodeType == NodeType.CLASS){
+            //查询当前班级绑定多少人
+            return studentClassService.lambdaQuery()
+                    .eq(StudentClass::getCollegeClassId, nodeId)
+                    .count();
+        }else{
+            return baseMapper.getStudentCountByNodeId(nodeId);
+        }
+    }
+
+    @Override
     public List<TreeNode> getTreeNode() {
         //1.判断是不是管理员
         if (hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)){
