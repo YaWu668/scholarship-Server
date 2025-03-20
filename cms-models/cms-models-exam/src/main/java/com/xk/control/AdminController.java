@@ -4,12 +4,16 @@ import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
 import com.xk.pojo.vo.dto.NodeCreateRequest;
+import com.xk.pojo.vo.dto.NodeUpdateRequest;
 import com.xk.service.CollegeClassService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
 
+/**
+ * 奖学金的管理员控制层
+ */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/scholarship/admin")
@@ -40,5 +44,13 @@ public class AdminController {
     @Log(title = "删除节点", businessType = BusinessType.DELETE)
     public Response<?> deleteNode(@PathVariable Long nodeId) {
         return collegeClassService.deleteNode(nodeId) > 0 ? Response.success("删除成功") : Response.error("删除失败");
+    }
+    /**
+     * 修改节点
+     */
+    @PutMapping("/updateNode")
+    @Log(title = "修改节点", businessType = BusinessType.UPDATE)
+    public Response<?> updateNode(@Valid @RequestBody NodeUpdateRequest request) {
+        return collegeClassService.updateNode(request) ? Response.success("修改成功") : Response.error("修改失败");
     }
 }

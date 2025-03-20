@@ -13,6 +13,7 @@ import com.xk.entity.CollegeClass;
 import com.xk.enums.NodeType;
 import com.xk.pojo.vo.TreeNode;
 import com.xk.pojo.vo.dto.NodeCreateRequest;
+import com.xk.pojo.vo.dto.NodeUpdateRequest;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
@@ -175,7 +176,11 @@ public interface CollegeClassService extends IService<CollegeClass> {
      */
     boolean getBatchBinding(HttpServletResponse response);
 
-
-
+    /**
+     * 更新节点
+     * @param request
+     * @return true:更新成功,false:更新失败
+     */
+    boolean updateNode( NodeUpdateRequest request);
 }
 

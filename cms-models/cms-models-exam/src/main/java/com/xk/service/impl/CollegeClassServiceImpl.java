@@ -35,6 +35,7 @@ import com.xk.mapper.StudentClassMapper;
 import com.xk.mapper.TeacherClassMapper;
 import com.xk.pojo.vo.TreeNode;
 import com.xk.pojo.vo.dto.NodeCreateRequest;
+import com.xk.pojo.vo.dto.NodeUpdateRequest;
 import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
 import com.xk.utils.MyTreeUtil;
@@ -955,6 +956,18 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             return false;
         }
         return true;
+    }
+
+    @Override
+    @Transactional
+    public boolean updateNode(NodeUpdateRequest request) {
+        //1.节点要存在
+        CollegeClass byId = this.getById(request.getNodeId());
+        if (byId == null) {
+            throw new ServiceException("节点不存在");
+        }
+        byId.setCollegeName(request.getCollegeName());
+        return  this.updateById(byId);
     }
 
     /**
