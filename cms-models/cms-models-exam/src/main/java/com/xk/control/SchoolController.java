@@ -4,6 +4,8 @@ import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.web.controller.BaseController;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.core.web.page.TableDataInfo;
+import com.cms.common.log.annotation.Log;
+import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.enums.NodeType;
 import com.xk.pojo.vo.TreeNode;
@@ -32,6 +34,7 @@ public class SchoolController extends BaseController {
      * 获取学校树形结构,老师,管理员,学院可以使用
      */
     @GetMapping("/treeList")
+    @Log(title = "获取学校结构列表", businessType = BusinessType.OTHER)
     public Response<List<TreeNode>> list() {
         return Response.success(collegeClassService.getTreeNode());
     }
@@ -43,6 +46,7 @@ public class SchoolController extends BaseController {
      * @return
      */
     @GetMapping("/selectUser")
+    @Log(title = "全结构表搜索用户(特例:结构表绑定)", businessType = BusinessType.OTHER)
     public Response<TableDataInfo<TreeNodeUserVO>> selectUser(String userName, String nickName) {
         this.startPage();
         List<TreeNodeUserVO> list= collegeClassService.selectUser(userName, nickName);
@@ -58,6 +62,7 @@ public class SchoolController extends BaseController {
      * @return 用户列表
      */
     @GetMapping("/listUsersByNode")
+    @Log(title = "某一个节点搜索用户列表(特例:结构表绑定)", businessType = BusinessType.OTHER)
     public Response<TableDataInfo<TreeNodeUserVO>> listUsersByNode(
             @RequestParam Long nodeId,
             @RequestParam @Pattern(regexp = "[CG]", message = "节点类型只能是C或G") String nodeType,
@@ -87,6 +92,7 @@ public class SchoolController extends BaseController {
      * @return
      */
     @PostMapping("/batchBinding")
+    @Log(title = "批量绑定组织", businessType = BusinessType.OTHER)
     public Response<?> batchBinding(@Valid @RequestPart("file") MultipartFile file, @Pattern(regexp = "[college|teacher|student]", message = "类型参数错误") String type){
         return collegeClassService.batchBinding(file, type) ? Response.success("导入成功") : Response.error("导入失败");
     }
@@ -94,9 +100,12 @@ public class SchoolController extends BaseController {
      * 获取批量导入组织模板
      */
     @GetMapping("/getBatchBinding")
+    @Log(title = "获取批量导入组织模板", businessType = BusinessType.OTHER)
     public Response<?> getBatchBinding(HttpServletResponse response){
         return collegeClassService.getBatchBinding(response)? Response.success("获取成功") : Response.error("获取失败");
     }
+
+
 
 
 }

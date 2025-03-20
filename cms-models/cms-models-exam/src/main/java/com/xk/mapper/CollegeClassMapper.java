@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import javax.validation.constraints.NotBlank;
 import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
@@ -394,5 +395,23 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
     })
     List<SysUser> selectUsersWithoutRole(@Param("roleId") Long roleId,
                                          @Param("userIds") List<Long> userIds);
+
+    /**
+     * 根据父节点id和名称查询是否存在
+     * @param parentId
+     * @param name
+     * @return
+     */
+    @Select("SELECT COUNT(*) FROM t_college_class WHERE parent_id = #{parentId} AND college_name = #{name}")
+    boolean existsByParentIdAndName(@Param("parentId") Long parentId, @Param("name") String name);
+
+    /**
+     * 根据类型和名称查询是否存在
+     * @param type
+     * @param name
+     * @return
+     */
+    @Select("SELECT COUNT(*) FROM t_college_class WHERE type = #{type} AND college_name = #{name}")
+    boolean existsByTypeAndName(@Param("type") char type, @Param("name") String name);
 }
 

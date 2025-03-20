@@ -12,6 +12,7 @@ import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
 import com.xk.enums.NodeType;
 import com.xk.pojo.vo.TreeNode;
+import com.xk.pojo.vo.dto.NodeCreateRequest;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
@@ -48,10 +49,11 @@ public interface CollegeClassService extends IService<CollegeClass> {
 
     /**
      * 删除节点,判断是否存在子节点,存在可以删除<br>
+     * 并且不能绑定人员
      * 删除失败会抛出异常
      * @param nodeId 要删除节点id
      */
-     void deleteNode(Long nodeId);
+     int deleteNode(Long nodeId);
 
 
     /**
@@ -100,6 +102,12 @@ public interface CollegeClassService extends IService<CollegeClass> {
      */
     List<TreeNodeUserVO> selectUser(String userName, String nickName);
 
+    /**
+     * 创建节点
+     * @param request 节点信息
+     * @return 创建成功返回true,创建失败返回false
+     */
+    boolean createNode( NodeCreateRequest request);
 
     /**
      * 学院结果人员绑定
@@ -166,5 +174,8 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return
      */
     boolean getBatchBinding(HttpServletResponse response);
+
+
+
 }
 

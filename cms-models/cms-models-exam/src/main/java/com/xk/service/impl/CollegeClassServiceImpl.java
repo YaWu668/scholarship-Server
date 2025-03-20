@@ -30,11 +30,17 @@ import com.xk.entity.*;
 import com.xk.enums.NodeType;
 import com.xk.enums.SysRoleEnum;
 import com.xk.mapper.CollegeClassMapper;
+import com.xk.mapper.InstituteClassMapper;
+import com.xk.mapper.StudentClassMapper;
+import com.xk.mapper.TeacherClassMapper;
 import com.xk.pojo.vo.TreeNode;
+import com.xk.pojo.vo.dto.NodeCreateRequest;
 import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
 import com.xk.utils.MyTreeUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -58,6 +64,18 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * 学校结构的mapp
      */
     private final CollegeClassMapper baseMapper;
+    /**
+     * 学生绑定班级表
+     */
+    private final StudentClassMapper studentClassMapper;
+    /**
+     * 教师绑定班级表
+     */
+    private final TeacherClassMapper teacherClassMapper;
+    /**
+     * 学院关联结构表
+     */
+    private final InstituteClassMapper instituteClassMapper;
     /**
      * 角色服务
      */
@@ -94,23 +112,45 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     @Transactional
     @Override
-    public void deleteNode(Long nodeId) {
-        // 1. 检查节点是否存在（可选）
+    public int deleteNode(Long nodeId) {
+        // 1. 检查节点是否存在
         CollegeClass node = this.getById(nodeId);
         if (node == null) {
             throw new IllegalArgumentException("节点不存在");
         }
 
-        // 2. 检查是否有子节点
-        int childCount = baseMapper.countChildrenByParentId(nodeId);
-        if (childCount > 0) {
-            throw new IllegalStateException("无法删除，该节点存在子节点");
+        // 2. 检查是否存在子节点
+        if (baseMapper.countChildrenByParentId(nodeId) > 0) {
+            throw new IllegalStateException("存在子节点，无法删除");
         }
+
+
+        // 3. 检查人员绑定
+        NodeType type = NodeType.fromCode(node.getType());
+        boolean hasBindings = false;
+        switch (type) {
+            case CLASS: // G类型：检查学生和教师
+                int studentCount = studentClassMapper.countByClassId(nodeId);
+                int teacherCount = teacherClassMapper.countByClassId(nodeId);
+                hasBindings = (studentCount + teacherCount) > 0;
+                break;
+            case COLLEGE: // C类型：检查学院人员
+                int instituteCount = instituteClassMapper.countByCollegeId(nodeId);
+                hasBindings = instituteCount > 0;
+                break;
+            default: // 其他类型无需检查
+                break;
+        }
+        if (hasBindings) {
+            throw new IllegalStateException("存在人员绑定，无法删除");
+        }
+
         // 3. 执行删除
         int i = baseMapper.deleteById(nodeId);
         if (i == 0) {
             throw new ServiceException("删除失败");
         }
+        return i;
     }
 
     @Override
@@ -210,6 +250,126 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         List<TreeNodeUserVO> userVOS = baseMapper.searchPaginationUsers(userName, nickName);
         return CollUtil.isEmpty(userVOS)? Collections.emptyList():userVOS;
     }
+
+    @Override
+    @Transactional
+    public boolean createNode(NodeCreateRequest request) {
+        // 校验节点类型有效性
+        NodeType nodeType = validateAndGetNodeType(request.getType());
+
+        // 校验父节点逻辑
+        validateParentNode(request, nodeType);
+
+        // 校验节点名称唯一性
+        validateNodeNameUniqueness(request, nodeType);
+
+        // 构建节点实体
+        CollegeClass node = buildNodeEntity(request, nodeType);
+
+        try {
+            // 插入数据库
+            return baseMapper.insert(node) > 0;
+        } catch (DuplicateKeyException e) {
+            throw new ServiceException("节点名称已存在");
+        } catch (DataIntegrityViolationException e) {
+            throw new ServiceException("数据不合法，请检查父节点是否存在");
+        }
+    }
+
+    /**
+     * 校验节点类型有效性
+     * @param type 节点类型
+     * @return
+     */
+    private NodeType validateAndGetNodeType(String type) {
+        if (type == null || type.length() != 1) {
+            throw new ServiceException("无效的节点类型");
+        }
+        try {
+            return NodeType.fromCode(type.charAt(0));
+        } catch (Exception e) {
+            throw new ServiceException("无效的节点类型");
+        }
+    }
+
+    /**
+     * 校验父节点逻辑
+     * @param request
+     * @param nodeType
+     */
+    private void validateParentNode(NodeCreateRequest request, NodeType nodeType) {
+        if (nodeType == NodeType.COLLEGE) {// 如果是学院节点，则不能有父节点
+            if (request.getParentId() != null) {
+                throw new ServiceException("学院节点不能有父节点");
+            }
+        } else { // 如果是其他节点，则必须有父节点
+            if (request.getParentId() == null) {
+                throw new ServiceException("父节点ID不能为空");
+            }
+
+            CollegeClass parent = baseMapper.selectById(request.getParentId());
+            if (parent == null) {
+                throw new ServiceException("父节点不存在");
+            }
+
+            // JDK8兼容写法
+            NodeType expectedParentType;
+            switch (nodeType) {
+                case GRADE:
+                    expectedParentType = NodeType.COLLEGE;
+                    break;
+                case MAJOR:
+                    expectedParentType = NodeType.GRADE;
+                    break;
+                case CLASS:
+                    expectedParentType = NodeType.MAJOR;
+                    break;
+                default:
+                    throw new ServiceException("无效的节点类型");
+            }
+            //校验父节点类型是否正确
+            if (NodeType.fromCode(parent.getType().charAt(0)) != expectedParentType) {
+                throw new ServiceException("父节点类型应为" + expectedParentType.getDescription());
+            }
+        }
+    }
+
+    /**
+     * 校验节点名称唯一性
+     * @param request 请求
+     * @param nodeType 创建节点类型
+     */
+    private void validateNodeNameUniqueness(NodeCreateRequest request, NodeType nodeType) {
+        Long parentId = (nodeType == NodeType.COLLEGE ? null : request.getParentId());
+
+        // 校验同一父节点下名称唯一
+        if (baseMapper.existsByParentIdAndName(parentId, request.getCollegeName())) {
+            throw new ServiceException("同一父节点下名称已存在");
+        }
+
+        // 校验班级名称全局唯一
+        if (nodeType == NodeType.CLASS && baseMapper.existsByTypeAndName(NodeType.CLASS.getCode(), request.getCollegeName())) {
+            throw new ServiceException("班级名称已存在");
+        }
+    }
+
+    /**
+     *  构建节点实体
+     * @param request 请求
+     * @param nodeType 创建节点类型
+     * @return
+     */
+    private CollegeClass buildNodeEntity(NodeCreateRequest request, NodeType nodeType) {
+        CollegeClass node = new CollegeClass();
+        node.setParentId(nodeType == NodeType.COLLEGE ? null : request.getParentId());
+        node.setType(String.valueOf(nodeType.getCode()));
+        node.setCollegeName(request.getCollegeName());
+        node.setCreateTime(new Date());
+        node.setUpdateTime(new Date());
+        // 设置创建人信息（需要根据实际业务补充）
+        return node;
+    }
+
 
     @Override
     @Transactional

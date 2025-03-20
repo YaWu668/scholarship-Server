@@ -1,6 +1,7 @@
 package com.xk.enums;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.cms.common.core.exception.ServiceException;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -35,6 +36,17 @@ public enum NodeType {
                 return type;
             }
         }
-        throw new IllegalArgumentException("未知的节点类型: " + code);
+        throw new ServiceException("未知的节点类型: " + code);
+    }
+
+    public static NodeType fromCode(String code) {
+        if (code == null || code.length() != 1) {
+            throw new ServiceException("无效的节点类型");
+        }
+        try {
+            return NodeType.fromCode(code.charAt(0));
+        } catch (Exception e) {
+            throw new ServiceException("无效的节点类型");
+        }
     }
 }
