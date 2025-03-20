@@ -14,6 +14,7 @@ import com.xk.enums.NodeType;
 import com.xk.pojo.vo.TreeNode;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import javax.validation.constraints.Pattern;
 import java.util.List;
@@ -159,5 +160,11 @@ public interface CollegeClassService extends IService<CollegeClass> {
                                                    Integer teacherPageNum, Integer teacherPageSize, String studentUserName,
                                                    String studentNickName, Integer studentPageNum, Integer studentPageSize);
 
+    /**
+     * 获取批量导入组织模板
+     * @param response
+     * @return
+     */
+    boolean getBatchBinding(HttpServletResponse response);
 }
 

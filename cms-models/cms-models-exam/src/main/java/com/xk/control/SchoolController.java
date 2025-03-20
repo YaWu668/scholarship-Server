@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import javax.validation.constraints.Pattern;
 import java.util.List;
@@ -79,7 +80,8 @@ public class SchoolController extends BaseController {
     }
 
     /**
-     * 学院结果人员绑定 (学生之外的角色)
+     * 人员批量绑定组织,可以绑定学院管理员,学生,老师 (权限范围:学生之外的角色)<br>
+     * 只有存在对应角色才可以进行绑定
      * @param file 文件
      * @param type 学院(college)/老师(teacher)/学生(student)
      * @return
@@ -88,5 +90,13 @@ public class SchoolController extends BaseController {
     public Response<?> batchBinding(@Valid @RequestPart("file") MultipartFile file, @Pattern(regexp = "[college|teacher|student]", message = "类型参数错误") String type){
         return collegeClassService.batchBinding(file, type) ? Response.success("导入成功") : Response.error("导入失败");
     }
+    /**
+     * 获取批量导入组织模板
+     */
+    @GetMapping("/getBatchBinding")
+    public Response<?> getBatchBinding(HttpServletResponse response){
+        return collegeClassService.getBatchBinding(response)? Response.success("获取成功") : Response.error("获取失败");
+    }
+
 
 }

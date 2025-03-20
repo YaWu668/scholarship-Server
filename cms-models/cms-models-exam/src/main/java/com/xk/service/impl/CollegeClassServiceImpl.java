@@ -39,6 +39,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.*;
 import java.util.function.Function;
@@ -784,6 +785,16 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         vo.setTeachers(teacherPages);
         vo.setStudents(studentPages);
         return vo;
+    }
+
+    @Override
+    public boolean getBatchBinding(HttpServletResponse response) {
+        try {
+            ExcelUtils.write(response, "组织批量导入模板", "模板", StructurePersonnelImportDTO.class, new  ArrayList<>());
+        } catch (IOException e) {
+            return false;
+        }
+        return true;
     }
 
     /**
