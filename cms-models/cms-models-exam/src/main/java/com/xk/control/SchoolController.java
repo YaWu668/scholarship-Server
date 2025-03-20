@@ -9,11 +9,10 @@ import com.xk.enums.NodeType;
 import com.xk.pojo.vo.TreeNode;
 import com.xk.service.CollegeClassService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import javax.validation.Valid;
 import javax.validation.constraints.Pattern;
 import java.util.List;
 
@@ -77,6 +76,17 @@ public class SchoolController extends BaseController {
                         "C".equals(nodeType)? NodeType.COLLEGE : NodeType.GRADE
                         , userName, nickName);
         return this.getDataTable(list);
+    }
+
+    /**
+     * 学院结果人员绑定 (学生之外的角色)
+     * @param file 文件
+     * @param type 学院(college)/老师(teacher)/学生(student)
+     * @return
+     */
+    @PostMapping("/batchBinding")
+    public Response<?> batchBinding(@Valid @RequestPart("file") MultipartFile file, @Pattern(regexp = "[college|teacher|student]", message = "类型参数错误") String type){
+        return collegeClassService.batchBinding(file, type) ? Response.success("导入成功") : Response.error("导入失败");
     }
 
 }

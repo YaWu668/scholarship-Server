@@ -14,6 +14,8 @@ import com.xk.enums.NodeType;
 import com.xk.pojo.vo.TreeNode;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.validation.Valid;
+import javax.validation.constraints.Pattern;
 import java.util.List;
 
 
@@ -97,6 +99,14 @@ public interface CollegeClassService extends IService<CollegeClass> {
      */
     List<TreeNodeUserVO> selectUser(String userName, String nickName);
 
+
+    /**
+     * 学院结果人员绑定
+     * @param file 文件
+     * @param type 学院(college)/老师(teacher)/学生(student)
+     * @return
+     */
+    boolean batchBinding( MultipartFile file,   String type);
     /**
      *
      * 根据节点id进行查询用户
@@ -148,7 +158,6 @@ public interface CollegeClassService extends IService<CollegeClass> {
     CollegeClassDetailVo queryClassTeacherStudents(Long collegeClassId, String teacherUserName, String teacherNickName,
                                                    Integer teacherPageNum, Integer teacherPageSize, String studentUserName,
                                                    String studentNickName, Integer studentPageNum, Integer studentPageSize);
-
 
 }
 

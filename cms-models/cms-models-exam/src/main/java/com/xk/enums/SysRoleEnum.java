@@ -48,6 +48,7 @@ public enum SysRoleEnum {
     STUDENT("student", "学生"),
     TEACHER("teacher", "老师"),
     ADMIN("admin", "超级管理员"),
+    COLLEGE_ADMIN("collegeAdmin", "学院管理员"),
     QU_ADMIN("quAdmin", "管理员");
     // 键
     private String roleKey;

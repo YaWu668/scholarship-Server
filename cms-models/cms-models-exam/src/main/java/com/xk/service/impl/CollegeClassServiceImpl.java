@@ -7,6 +7,7 @@ import cn.hutool.core.lang.tree.TreeUtil;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.excel.util.StringUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -25,10 +26,7 @@ import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.SysUserVo;
 import com.xk.domain.vo.TreeNodeUserVO;
-import com.xk.entity.CollegeClass;
-import com.xk.entity.DictData;
-import com.xk.entity.StudentClass;
-import com.xk.entity.TeacherClass;
+import com.xk.entity.*;
 import com.xk.enums.NodeType;
 import com.xk.enums.SysRoleEnum;
 import com.xk.mapper.CollegeClassMapper;
@@ -88,7 +86,10 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * 老师班级对照表
      */
     private final TeacherClassService teacherClassService;
-
+    /**
+     * 学院班级对照表
+     */
+    private final InstituteClassService instituteClassService;
 
     @Transactional
     @Override
@@ -207,6 +208,365 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     public List<TreeNodeUserVO> selectUser(String userName, String nickName) {
         List<TreeNodeUserVO> userVOS = baseMapper.searchPaginationUsers(userName, nickName);
         return CollUtil.isEmpty(userVOS)? Collections.emptyList():userVOS;
+    }
+
+    @Override
+    @Transactional
+    public boolean batchBinding(MultipartFile file, String type) {
+        //读取文件不能为空
+        List<StructurePersonnelImportDTO> list = dataRead(file);
+        //绑定绑定节点校验是否存在
+        checkNodeExist(list,"college".equals(type)?NodeType.COLLEGE:NodeType.CLASS);
+        //校验用户都存在
+        checkUserName(list,"college".equals(type)?
+                SysRoleEnum.COLLEGE_ADMIN:
+                ("teacher".equals(type)?SysRoleEnum.TEACHER:SysRoleEnum.STUDENT));
+        //根据导入类型进行校验
+        boolean isLandscape = false;
+        if("college".equals(type)){
+            isLandscape = bindCollege(list);
+        }else if("teacher".equals(type)){ //一个班级只能绑定一个老师
+            isLandscape = bindTeacher(list);
+        }else if("student".equals(type)){ //一个学生只能绑定一个班级
+            isLandscape = bindStudent(list);
+        }else{
+            throw new ServiceException("导入类型错误");
+        }
+        return isLandscape;
+    }
+
+    /**
+     * 学生绑定一个学生只能绑定一个班级
+     * @param list
+     * @return
+     */
+    private boolean bindStudent(List<StructurePersonnelImportDTO> list) {
+        //查询用户账号
+        List<SysUser> userList = sysUserService.lambdaQuery()
+                .in(SysUser::getUserName,
+                        list.stream().map(e -> e.getUserCode()).collect(Collectors.toList()))
+                .list();
+        //查询哪些用户意见绑定过
+        Set<Long> userIds = studentClassService.lambdaQuery()
+                .in(StudentClass::getUserId,
+                        userList.stream().map(e -> e.getUserId()).collect(Collectors.toList()))
+                .list().stream().map(e -> e.getUserId()).collect(Collectors.toSet());
+
+        //把用户账号转成map key:用户id value:用户账号
+        Map<Long, SysUser> keyIdList = userList.stream().collect(Collectors.toMap(SysUser::getUserId, e->e));
+
+        //把已经绑定过用户转换实体类
+        List<SysUser> repeatUserList = userIds.stream().map(id -> {
+            return keyIdList.get(id);
+        }).collect(Collectors.toList());
+
+
+        //把绑定过的用户账号转成map key:用户账号 value:用户实体类
+        Map<String, SysUser> userBindingMap = repeatUserList.stream().collect(Collectors.toMap(SysUser::getUserName, e -> e));
+
+        // 错误信息记录
+        List<String> erroeMessages = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            StructurePersonnelImportDTO dto = list.get(i);
+            if (userBindingMap.containsKey(dto.getUserCode())) {
+                erroeMessages.add("第" + (i + 2) + "行,账号:" + dto.getUserCode()+" 姓名:"+dto.getNickName());
+            }
+        }
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException("这些用户已经绑定过班级,不能进行操作:"+StrUtil.join("\n", erroeMessages));
+        }
+
+        //写入数据库
+
+        Map<String, SysUser> dataMap = userList.stream().collect(Collectors.toMap(SysUser::getUserName, e -> e));
+
+        Map<String, CollegeClass> map = lambdaQuery().in(CollegeClass::getCollegeName, list.stream().map(e -> e.getCollegeName()).collect(Collectors.toList()))
+                .list().stream().collect(Collectors.toMap(CollegeClass::getCollegeName, e -> e));
+
+        List<StudentClass> newData = new ArrayList<>();
+        list.forEach(e->{
+            StudentClass studentClass = new StudentClass();
+            studentClass.setUserId(dataMap.get(e.getUserCode()).getUserId());
+            studentClass.setCollegeClassId(map.get(e.getCollegeName()).getCollegeClassId());
+            newData.add(studentClass);
+        });
+        return  studentClassService.saveBatch(newData);
+
+    }
+
+    /**
+     * 老师绑定,一个班级只能绑定一个老师
+     * @param list
+     * @return
+     */
+    private boolean bindTeacher(List<StructurePersonnelImportDTO> list) {
+        //节点名字
+        List<String> nodeName = list.stream().map(e -> e.getCollegeName()).collect(Collectors.toList());
+        //节点实体类
+        List<CollegeClass> nodeList = lambdaQuery().in(CollegeClass::getCollegeName, nodeName).eq(CollegeClass::getType, NodeType.CLASS.getCode())
+                .list();
+        //转换map key:节点id value:节点名称
+        Map<Long, String> nodeMap = nodeList.stream()
+                .collect(Collectors.toMap(e -> e.getCollegeClassId(), e -> e.getCollegeName()));
+        //查询已经绑定老师的节点
+        List<Long> bindingNodeIds = teacherClassService.lambdaQuery()
+                .in(TeacherClass::getCollegeClassId,
+                        nodeList.stream().map(e -> e.getCollegeClassId()).collect(Collectors.toList()))
+                .list().stream().map(e -> e.getCollegeClassId()).collect(Collectors.toList());
+        //错误信息
+        List<String> erroeMessages = new ArrayList<>();
+        bindingNodeIds.forEach(nodeId->{
+            if(nodeMap.containsKey(nodeId)){
+                erroeMessages.add(nodeMap.get(nodeId));
+            }
+        });
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException("这些班级已经绑定老师,不能进行操作:"+StrUtil.join("\n", erroeMessages));
+        }
+
+        //2.写入数据库
+        //查询用户id map集合 key:用户名 value:用户id
+        Map<String, Long> userNameMap = sysUserService.lambdaQuery()
+                .in(SysUser::getUserName, list.stream().map(StructurePersonnelImportDTO::getUserCode).collect(Collectors.toList()))
+                .list().stream()
+                .collect(Collectors.toMap(SysUser::getUserName, SysUser::getUserId));
+
+        // 节点key:节点名称 value:节点id
+        Map<String, Long> nodeKeyNameMap = nodeList.stream().collect(Collectors.toMap(CollegeClass::getCollegeName, e -> e.getCollegeClassId()));
+        List<TeacherClass> newDateList =  new ArrayList<>();
+
+        //遍历导入数据,封装数据写入数据库
+        list.forEach(e->{
+            TeacherClass newData = new TeacherClass();
+            newData.setUserId(userNameMap.get(e.getUserCode()));
+            newData.setCollegeClassId(nodeKeyNameMap.get(e.getCollegeName()));
+            newDateList.add(newData);
+        });
+
+        if (CollUtil.isEmpty(newDateList)) {
+            throw new ServiceException("没有需要导入的数据");
+        }
+
+        return  teacherClassService.saveBatch(newDateList);
+
+    }
+
+    /**
+     * 学院人员绑定
+     * @param list
+     * @return
+     */
+    private boolean bindCollege(List<StructurePersonnelImportDTO> list) {
+        //1.查询已经绑定过的
+        List<InstituteClass> instituteClassList = instituteClassService.lambdaQuery()
+                .in(InstituteClass::getUserId, list.stream().map(StructurePersonnelImportDTO::getUserCode).collect(Collectors.toList()))
+                .list();
+        //2查询要绑定学院的id
+        List<CollegeClass> classList = lambdaQuery()
+                .in(CollegeClass::getCollegeName, list.stream().map(StructurePersonnelImportDTO::getCollegeName).collect(Collectors.toList()))
+                .list();
+        Set<Long> set = classList
+                .stream()
+                .map(e -> e.getCollegeClassId())
+                .collect(Collectors.toSet());
+        //3.匹配出来有重复绑定
+        List<InstituteClass> repeatUserList = instituteClassList.stream()
+                .filter(e -> e.getCollegeClassId() != null && set.contains(e.getCollegeClassId()))
+                .collect(Collectors.toList());
+
+        //4.记录重新绑定用户信息
+        List<String> erroeMessages = new ArrayList<>();
+        //绑定节点 key为节点id value为节点实体类
+        Map<Long, CollegeClass> classKeyIdMap = classList.stream().collect(Collectors.toMap(CollegeClass::getCollegeClassId, e -> e));
+
+        for (int i = 0; i < list.size(); i++) {
+            StructurePersonnelImportDTO dto = list.get(i);
+            int finalI = i;
+            repeatUserList.forEach(e -> { //可能会出现多个重复的
+                if (e.getUserId().equals(dto.getUserCode())) {
+                    CollegeClass collegeClass = classKeyIdMap.get(e.getCollegeClassId());//重复绑定节点
+                    erroeMessages.add("第" + (finalI + 2) + "行重复绑定"+ collegeClass.getCollegeName());
+                }
+            });
+        }
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException("有重复绑定,重复行:"+StrUtil.join("\n", erroeMessages));
+        }
+        //5.写入数据库
+
+        //a.获取用户数据 key 为账号 value 为id
+        Map<String, Long> userMap = sysUserService.lambdaQuery()
+                .in(SysUser::getUserName, list.stream().map(StructurePersonnelImportDTO::getUserCode).collect(Collectors.toList()))
+                .list().stream().collect(Collectors.toMap(SysUser::getUserName, e -> e.getUserId()));
+        //b.节点集合转换 key 为节点名称 value 为节点id
+        Map<String, Long> collectKeyNameMap =  classList.stream().collect(Collectors.toMap(CollegeClass::getCollegeName, e -> e.getCollegeClassId()));
+        List<InstituteClass> newDateList = new ArrayList<>();
+
+        list.forEach(e->{
+            InstituteClass data = new InstituteClass();
+            data.setUserId(userMap.get(e.getUserCode()));
+            data.setCollegeClassId(collectKeyNameMap.get(e.getCollegeName()));
+            newDateList.add(data);
+        });
+        if (CollUtil.isNotEmpty(newDateList)){
+            return instituteClassService.saveBatch(newDateList);
+        }
+        throw new ServiceException("没有需要绑定的数据");
+    }
+
+    /**
+     * 绑定用户校验,是否存数据库当中,并且有角色
+     * @param list 数据
+     * @param sysRoleEnum 角色
+     */
+    private void checkUserName(List<StructurePersonnelImportDTO> list, SysRoleEnum sysRoleEnum) {
+        //1.查询用户信息
+        List<SysUser> userList = sysUserService.lambdaQuery().in(SysUser::getUserName, list.stream().map(StructurePersonnelImportDTO::getUserCode).collect(Collectors.toList())).list();
+        if (CollUtil.isEmpty(userList)){
+            throw new ServiceException("全部用户不存在");
+        }
+        //账号转为key 实体类转为value
+        Map<String, SysUser> userMap = userList.stream().collect(Collectors.toMap(SysUser::getUserName, e -> e));
+        //2.校验哪些用户不存在
+        List<String> erroeMessages = new ArrayList<>();
+
+        for (int i = 0; i < list.size(); i++) {
+            //记录当行
+            List<String> messages = new ArrayList<>();
+            //绑定导入账号
+            StructurePersonnelImportDTO dto = list.get(i);
+
+            if(!userMap.containsKey(dto.getUserCode())){
+                messages.add("第" + (i + 2) + "行的"+dto.getUserCode()+"用户不存在");
+            }else{
+                SysUser sysUser = userMap.get(dto.getUserCode());
+                if(sysUser.getNickName() == null){
+                    throw new ServiceException("第" + (i + 2) + "行的"+sysUser.getUserName()+"用户姓名为空,请先完善用户信息,不能进行导入");
+                }else if(!sysUser.getNickName().equals(dto.getNickName())){
+                    messages.add("第" + (i + 2) + "行的"+sysUser.getUserName()+"用户姓名与数据库不一致,无法导入,数据库姓名是:"+sysUser.getNickName());
+                }
+            }
+            if (CollUtil.isNotEmpty(messages)) {
+                erroeMessages.addAll(messages);
+            }
+        }
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException("以下用户不存在或者与数据数据不一致:"+CollUtil.join(erroeMessages,"\n"));
+        }
+
+
+        // 3. 校验哪些用户没有指定角色
+        // a. 获取角色ID
+        SysRole role = sysRoleService.getOne(new LambdaQueryWrapper<SysRole>()
+                .eq(SysRole::getRoleKey, sysRoleEnum.getRoleKey()));
+        if (role == null) {
+            throw new ServiceException("角色" + sysRoleEnum.getRoleName() + "不存在");
+        }
+        Long roleId = role.getRoleId();
+
+        // b. 收集所有用户的ID
+        List<Long> userIds = userList.stream().map(SysUser::getUserId).collect(Collectors.toList());
+
+        // c. 查询未关联角色的用户
+        QueryWrapper<SysUser> queryWrapper = new QueryWrapper<>();
+        queryWrapper.in("user_id", userIds);
+        queryWrapper.apply("NOT EXISTS (SELECT 1 FROM sys_user_role WHERE user_id = sys_user.user_id AND role_id = {0})", roleId);
+        List<SysUser> usersWithoutRole = sysUserService.list(queryWrapper);
+        Set<String> missingRoleUserCodes = usersWithoutRole.stream()
+                .map(SysUser::getUserName)
+                .collect(Collectors.toSet());
+
+        // d. 检查每个导入的用户是否缺少角色
+        for (int i = 0; i < list.size(); i++) {
+            StructurePersonnelImportDTO dto = list.get(i);
+            List<String> messages = new ArrayList<>();
+            // 新增角色校验
+            if (missingRoleUserCodes.contains(dto.getUserCode())) {
+                messages.add("第" + (i + 2) + "行的" + dto.getUserCode() + "用户未分配");
+            }
+            if (CollUtil.isNotEmpty(messages)) {
+                erroeMessages.addAll(messages);
+            }
+        }
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException("以下用户未分配" + sysRoleEnum.getRoleName() + "角色:" + CollUtil.join(erroeMessages, "\n"));
+        }
+
+    }
+
+    /**
+     * 导入节点组织校验
+     * @param list 数据
+     * @param type 类型
+     */
+    private void checkNodeExist(List<StructurePersonnelImportDTO> list,NodeType type) {
+        List<String> nodeName = list.stream().map(e -> e.getCollegeName()).collect(Collectors.toList());
+        //查询存在节点
+        List<CollegeClass> classList = lambdaQuery().in(CollegeClass::getCollegeName, nodeName)
+                .eq(CollegeClass::getType, type.getCode())
+                .list();
+        //存在节点转为Map集合 key:nodeName value:CollegeClass
+        Map<String, CollegeClass> map = classList.stream().collect(Collectors.toMap(CollegeClass::getCollegeName, e -> e));
+        //错误信息
+        List<String> erroeMessages = new ArrayList<>();
+        for (int i =0; i < list.size(); i++){
+            StructurePersonnelImportDTO dto = list.get(i);
+            if(!map.containsKey(dto.getCollegeName())){
+                erroeMessages.add("第" + (i + 2) + "行的"+dto.getCollegeName() + "不存在");
+            }
+        }
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException("以下学院或者班级不存在:"+StrUtil.join("\n", erroeMessages));
+        }
+    }
+
+    /**
+     * 数据读取并且校验不能为空
+     * @param file
+     * @return
+     */
+    private List<StructurePersonnelImportDTO> dataRead(MultipartFile file) {
+        List<StructurePersonnelImportDTO> list = null;
+        try {
+            list = ExcelUtils.read(file, StructurePersonnelImportDTO.class);
+        }catch (Exception e) {
+            throw new ServiceException("exec解析失败");
+        }
+        //1.记录错误信息
+        List<String> messages = new ArrayList<>();
+
+        for (int i = 0; i < list.size(); i++) {
+            StructurePersonnelImportDTO dto = list.get(i);
+            List<String> rowMessages = new ArrayList<>();//记录行错写信息
+            if (StrUtil.isBlank(dto.getUserCode())){
+                rowMessages.add("工号或者学号");
+            }
+            if (StrUtil.isBlank(dto.getNickName())){
+                rowMessages.add("名字");
+            }
+            if (StrUtil.isBlank(dto.getCollegeName())){
+                rowMessages.add("学院或者班级");
+            }
+            if(CollUtil.isNotEmpty(rowMessages)){
+                messages.add("第" + (i + 2) + "行："+CollUtil.join(rowMessages,","));
+            }
+        }
+        if (CollUtil.isNotEmpty(messages)) {
+            throw new ServiceException("数据不允许为空：" + CollUtil.join(messages, ","), 400);
+        }
+        //2.记录学号
+        Set<String> userNameSet = new HashSet<>();
+        for (int i = 0; i < list.size(); i++) {
+            StructurePersonnelImportDTO dto = list.get(i);
+            if(userNameSet.contains(dto.getUserCode())){
+                messages.add("第" + (i + 2) + "行学号:"+dto.getUserCode());
+            }
+            userNameSet.add(dto.getUserCode());
+        }
+        if(CollUtil.isNotEmpty(messages)){
+            throw new ServiceException("这些工号(学号)不可以有重复的,重复行:"+CollUtil.join(messages,";"));
+        }
+        return list;
     }
 
     @Override

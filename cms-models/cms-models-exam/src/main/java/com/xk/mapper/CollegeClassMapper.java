@@ -1,6 +1,7 @@
 package com.xk.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
 import org.apache.ibatis.annotations.Delete;
@@ -377,7 +378,21 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "user_id = #{studentId}")
     int checkStudentBingding(@Param("studentId") Long studentId);
 
-
-
+    @Select({
+            "<script>",
+            "SELECT u.user_id, u.user_name ",
+            "FROM sys_user u ",
+            "WHERE u.user_id IN ",
+            "<foreach collection='userIds' item='id' open='(' separator=',' close=')'>",
+            "   #{id}",
+            "</foreach> ",
+            "AND NOT EXISTS (",
+            "   SELECT 1 FROM sys_user_role ur ",
+            "   WHERE ur.user_id = u.user_id AND ur.role_id = #{roleId}",
+            ")",
+            "</script>"
+    })
+    List<SysUser> selectUsersWithoutRole(@Param("roleId") Long roleId,
+                                         @Param("userIds") List<Long> userIds);
 }
 
