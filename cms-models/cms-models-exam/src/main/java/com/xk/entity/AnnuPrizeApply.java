@@ -53,7 +53,7 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
    /**
     * 年级表的id
     */
-    private Long gradeId;
+    private Long majorId;
 
    /**
     * 4级分数(从用户表当中cv),修改时候同时修改用户表的4级成绩

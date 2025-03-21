@@ -55,6 +55,26 @@ CREATE TABLE `t_institute_class`(
     PRIMARY KEY (`user_id`,`college_class_id`) USING BTREE
 )ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='学院人和学院的关系表';
 
+CREATE TABLE `q_annu_head_count`(
+    `annu_head_count_id`  bigint NOT NULL AUTO_INCREMENT COMMENT'年度人数id',
+    `count_type` char(1)  NOT NULL DEFAULT 'C' COMMENT '类型 C表示:学院  M表示:专业(同年级同专业)',
+    `college_class_id` bigint NOT NULL COMMENT '关联结构表的id(设置学院或者同专业同年级的id 就学院id 或者 专业id)',
+    `annu_prize_id` bigint NOT NULL COMMENT '评奖年度表的id',
+    `total` varchar(255) DEFAULT '0' NOT NULL COMMENT '总人数(包含子节点)',
+    `winning_total` varchar(255) DEFAULT '0' NOT NULL COMMENT '获奖总人数(人工设定名额) ps:学院类型这个值无效  一开始年级的 人工名额 = 计算名额,因为年级会四合五入 , 年级人工和超出学院的总人数就不可以 评奖,                              ',
+    `count_winning_total` varchar(255) DEFAULT '0' NOT NULL COMMENT '获奖总人数(系统自动计算,学院计算只会计算舍) 学院的子节点 所有人工设定名额和 超出这个值就无法进行人数评奖',
+    `use_winning_total` varchar(255) DEFAULT '0' NOT NULL COMMENT '总获奖人数使用数量(已使用名额)  ',
+    `grand_prize` varchar(255) DEFAULT '0' NOT NULL COMMENT '特等奖人数(只计算名额数量)',
+    `first_prize` varchar(255) DEFAULT '0' NOT NULL COMMENT '一等奖人数(只计算名额数量)',
+    `second_prize` varchar(255) DEFAULT '0' NOT NULL COMMENT '二等奖人数(只计算名额数量)',
+    `third_prize` varchar(255) DEFAULT '0' NOT NULL COMMENT '三等奖人数(只计算名额数量)',
+    `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+    `update_by` varchar(64)  DEFAULT '' COMMENT '更新者',
+    `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+    `del_flag` char(1)  DEFAULT '0' COMMENT '删除标志（0代表存在 1代表删除）',
+    PRIMARY KEY (`annu_head_count_id`) USING BTREE
+)ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='年度人数表';
+
 
 CREATE TABLE `q_annu_prize_apply` (
      `annu_prize_apply_id` bigint NOT NULL AUTO_INCREMENT COMMENT '奖学金申请表id',
@@ -62,7 +82,7 @@ CREATE TABLE `q_annu_prize_apply` (
      `studnet_user_id` bigint NOT NULL COMMENT '学生表的id',
      `teacher_user_id` bigint NOT NULL COMMENT '老师表的id',
      `college_class_id` bigint NOT NULL COMMENT '班级表的id',
-     `grade_id` bigint NOT NULL COMMENT '年级表的id',
+     `major_id` bigint NOT NULL COMMENT '专业的id',
      `english_level_four` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '4级分数(从用户表当中cv),修改时候同时修改用户表的4级成绩',
      `is_update_grade` char(1) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '1' COMMENT '是否申请修改成绩(在奖学金的未申请和已申请状态进行修改) 0:申请失败(可以重复申请) 1:表示: 没有申请  2:有申请   3:申请成功',
      `update_remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '' COMMENT '修改备注(老师对学生的申请修改的备注)',
@@ -112,7 +132,7 @@ CREATE TABLE `q_annu_prize_apply` (
     `studnet_user_id` bigint NOT NULL COMMENT '学生表的id',
     `teacher_user_id` bigint NOT NULL COMMENT '老师表的id',
     `college_class_id` bigint NOT NULL COMMENT '班级表的id',
-    `grade_id` bigint NOT NULL COMMENT '年级表的id',
+    `major_id` bigint NOT NULL COMMENT '专业的id',
     `english_level_four` varchar(255)  NOT NULL COMMENT '4级分数(从用户表当中cv),修改时候同时修改用户表的4级成绩',
     `is_update_grade` char(1)  NOT NULL DEFAULT '1' COMMENT '是否申请修改成绩 0:申请失败(可以重复申请) 1:表示: 没有申请  2:有申请   3:申请成功',
     `update_remark` varchar(255)  NOT NULL DEFAULT '' COMMENT '修改备注(老师对学生的申请修改的备注)',

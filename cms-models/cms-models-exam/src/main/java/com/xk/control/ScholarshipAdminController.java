@@ -3,8 +3,10 @@ package com.xk.control;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
+import com.xk.pojo.vo.dto.CreateAnnuPrize;
 import com.xk.pojo.vo.dto.NodeCreateRequest;
 import com.xk.pojo.vo.dto.NodeUpdateRequest;
+import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -17,11 +19,24 @@ import javax.validation.Valid;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/scholarship/admin")
-public class AdminController {
+public class ScholarshipAdminController {
     /**
      * 学院结构服务
      */
     private final CollegeClassService collegeClassService;
+    /**
+     * 评奖年度服务
+     */
+    private final AnnuPrizeService annuPrizeService;
+
+    /**
+     * 创建评奖年度
+     */
+    @PostMapping("/createAnnuPrize")
+    @Log(title = "创建评奖年度", businessType = BusinessType.INSERT)
+    public Response<?> createAnnuPrize(@Valid @RequestBody CreateAnnuPrize request) {
+        return annuPrizeService.createAnnuPrize(request) ? Response.success("创建成功") : Response.error("创建失败");
+    }
 
     /**
      * 创建节点,如果有父节点话,子节点必须存在
