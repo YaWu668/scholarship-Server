@@ -1,22 +1,29 @@
 package com.xk.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
+import com.xk.config.ScholarshipConfig;
+import com.xk.entity.AnnuHeadCount;
 import com.xk.entity.AnnuPrize;
 import com.xk.entity.CollegeClass;
 import com.xk.entity.YearType;
 import com.xk.enums.NodeType;
+import com.xk.mapper.AnnuHeadCountMapper;
 import com.xk.mapper.AnnuPrizeMapper;
 import com.xk.mapper.CollegeClassMapper;
 import com.xk.mapper.YearTypeMapper;
 import com.xk.pojo.vo.dto.CreateAnnuPrize;
+import com.xk.service.AnnuHeadCountService;
 import com.xk.service.AnnuPrizeService;
+import com.xk.utils.CalcUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -35,24 +42,214 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
     /**
      * 学校结构的,mapper
      */
-    private final CollegeClassMapper CollegeClassMapper;
+    private final CollegeClassMapper collegeClassMapper;
+    /**
+     * 年度人数
+     */
+    private final AnnuHeadCountService annuHeadCountService;
+    /**
+     * 奖学金配置
+     */
+    private final ScholarshipConfig sampleConfig;
+
+
+    public static AnnuPrize toAnnuPrizeForCreateAnnuPrize(CreateAnnuPrize request) {
+        if (request == null) {
+            return null;
+        }
+        AnnuPrize annuPrize = new AnnuPrize();
+        annuPrize.setAnnuPrizeName(request.getAnnuPrizeName());
+        annuPrize.setStartTime(request.getStartTime());
+        annuPrize.setEndTime(request.getEndTime());
+        annuPrize.setYearTypeId(request.getYearTypeId());
+        String jsonPrettyStr = JSONUtil.toJsonPrettyStr(request.getGradeLevelRequired());
+        annuPrize.setGradeLevelRequired(jsonPrettyStr);
+        return annuPrize;
+    }
     @Override
+    @Transactional
     public boolean createAnnuPrize(CreateAnnuPrize request) {
         //0.创建评奖年,正常参数校验<br>
-        checkCreateAnnuPrize(request);
+        List<CollegeClass> yearList = checkCreateAnnuPrize(request);
+        AnnuPrize bean = toAnnuPrizeForCreateAnnuPrize(request);
+        boolean save = this.save(bean);
+        if (!save) {
+            throw new ServiceException("创建评奖年度失败");
+        }
         //1.创建年度人数表<br>
-
-        //2.创建年度人数表,根据选择年级进行创建,从专业进行一级到学院<br>
-
-        //3.创建申请表
+        createYearlyToll(bean,yearList);
+        //2.创建申请表
         return false;
     }
 
     /**
-     * 创建评奖年度校验
-     * @param request
+     * 创建年度人数表,错误就抛出异常
+     * @param bean 新创建的评奖年度
+     * @param yearList 哪些年级可以进行创建
      */
-    private void checkCreateAnnuPrize(CreateAnnuPrize request) {
+    private void createYearlyToll(AnnuPrize bean,List<CollegeClass> yearList) {
+        //1.把年级转子节点(专业)
+        List<CollegeClass> major = yearlyToMajor(yearList);
+        //2.把年级转为父节点(学院)
+        List<CollegeClass> collegeList = yearlyToCollege(yearList);
+        //3.写专业
+        boolean isMajorSuccess= majorYearlyNumber(bean,major);
+        if (!isMajorSuccess) {
+            throw new ServiceException("创建年度人数表失败");
+        }
+        //4.写学院
+        // 根据 parentId 进行分组 key:父节点(学院id) value:子节点(年级集合)
+        Map<Long, List<CollegeClass>> groupedByParentId = yearList.stream()
+                .collect(Collectors.groupingBy(CollegeClass::getParentId));
+        boolean  isCollegeSuccess= collegeYearlyNumber(bean,collegeList,groupedByParentId);
+        if (!isCollegeSuccess) {
+            throw new ServiceException("创建年度人数表失败");
+        }
+    }
+
+    /**
+     * 根据学院集合来创建年度人数表
+     * @param bean 新创建的评奖年度
+     * @param collegeList 学院集合
+     * @param groupedByParentId 年级的map集合 key:父节点(学院id) value:子节点(年级集合)
+     * @return 创建成功返回true,否则返回false
+     */
+    private boolean collegeYearlyNumber(AnnuPrize bean, List<CollegeClass> collegeList, Map<Long, List<CollegeClass>> groupedByParentId) {
+        //1.准备插入数据集合
+        List<AnnuHeadCount> newDateList = new ArrayList<>();
+
+        for (CollegeClass node : collegeList) {
+            //给当前学院准备年度人数表数据
+            AnnuHeadCount data = new AnnuHeadCount();
+
+            //获取当前学校,选择年级有多少人数
+            String  count = getCollegeNumber(node, groupedByParentId);
+            //学院总人数 * 20% = (只舍不入) 学院总人数
+            String countWinningTotal = CalcUtil.evalTruncate(count+"*"+sampleConfig.getCollegeTotal()).toString();
+            data
+                    .setCountType(node.getType())
+                    .setCollegeClassId(node.getCollegeClassId())
+                    .setAnnuPrizeId(bean.getAnnuPrizeId())
+                    .setTotal(count)
+                    .setCountWinningTotal(countWinningTotal);
+            newDateList.add(data);
+        }
+        return annuHeadCountService.saveBatch(newDateList);
+    }
+
+    /**
+     * 根据学校id获取当前有多少人数(用户已经指导那个年级)
+     * @param node 学院节点
+     * @param map map集合 key:父节点(学院id) value:子节点(年级集合,这个是用户年级)
+     * @return 当前学院有多少人(用户指导年级范围的)
+     */
+    private String getCollegeNumber(CollegeClass node, Map<Long, List<CollegeClass>> map) {
+        if(!map.containsKey(node.getCollegeClassId())){
+            throw new ServiceException("获取学院人数失败");
+        }
+        List<CollegeClass> list = map.get(node.getCollegeClassId());
+        if (CollUtil.isEmpty(list)) {
+            return "0";
+        }
+        long count = 0;
+
+        for (CollegeClass e : list) {
+            //当前学院的年级节点
+            Long i = collegeClassMapper.getStudentCountByNodeId(e.getCollegeClassId());
+            count += i;
+        }
+        return String.valueOf(count);
+    }
+
+
+    /**
+     * 根据专业集合来创建年度人数表
+     * @param bean 新创建的评奖年度
+     * @param major 专业集合
+     * @return
+     */
+    private boolean majorYearlyNumber(AnnuPrize bean, List<CollegeClass> major) {
+        //1.准备插入数据集合
+        List<AnnuHeadCount> newDateList = new ArrayList<>(); //专业类型的年度人数表数据
+
+
+        for (CollegeClass node : major) {
+            //给当前专业准备年度人数表数据
+            AnnuHeadCount data = new AnnuHeadCount();
+            //获取当前专业有多少人
+            String  count = collegeClassMapper.getStudentCountByNodeId(node.getCollegeClassId()).toString();//总人数
+            //总人数*20%(同年级同专业限制) = 获奖名额
+            String total = CalcUtil.evalRound(count + "*" + sampleConfig.getTotal()).toString();
+            //特等 获奖名额*2% = 特等奖名额
+            String grandPrize = CalcUtil.evalRound(total + "*" + sampleConfig.getTopGrade()).toString();
+            //一等奖 获奖名额*6% = 一等奖名额
+            String firstPrize = CalcUtil.evalRound(total+"*"+ sampleConfig.getFirstPrize()).toString();
+            //二等奖 获奖名额*15% = 二等奖名额
+            String secondPrize= CalcUtil.evalRound(total+"*"+ sampleConfig.getAccessit()).toString();
+
+            data
+                    .setCountType(node.getType())
+                    .setCollegeClassId(node.getCollegeClassId())
+                    .setAnnuPrizeId(bean.getAnnuPrizeId())
+                    .setTotal(count)
+                    .setWinningTotal(total)
+                    .setCountWinningTotal(total)
+                    //特等奖 获奖名额*2% = 特等奖名额
+                    .setGrandPrize(grandPrize)
+                    //一等奖 获奖名额*6% = 一等奖名额
+                    .setFirstPrize(firstPrize)
+                    //二等奖 获奖名额*15% = 二等奖名额
+                    .setSecondPrize(secondPrize)
+                    //三等奖 (获奖名额-(特等奖名额+一等奖名额+二等奖名额)) = 三等奖名额
+                    .setThirdPrize(CalcUtil.evalRound(total+"-"+grandPrize+"-"+firstPrize+"-"+secondPrize).toString());
+            newDateList.add(data);
+        }
+        return  annuHeadCountService.saveBatch(newDateList);
+    }
+
+    /**
+     * 传入年级集合,返回年级集合的父节点
+     * @param yearList 年级集合
+     * @return 年级集合对应的父节点集合
+     */
+    private List<CollegeClass> yearlyToCollege(List<CollegeClass> yearList) {
+        if (yearList.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<CollegeClass> collegeList = collegeClassMapper.selectList(
+                new LambdaQueryWrapper<CollegeClass>()
+                        .in(CollegeClass::getParentId, yearList.stream().map(CollegeClass::getParentId).collect(Collectors.toList()))
+                        .eq(CollegeClass::getType, NodeType.COLLEGE.getCode())
+        );
+        return collegeList;
+    }
+
+    /**
+     * 传入年级年级集合,返回年级集合的子节点
+     * @param yearList 年级集合
+     * @return 年级集合对应的子节点集合
+     */
+    private List<CollegeClass> yearlyToMajor(List<CollegeClass> yearList) {
+        if (yearList.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<CollegeClass> major = collegeClassMapper.selectList(
+                new LambdaQueryWrapper<CollegeClass>()
+                        .in(CollegeClass::getParentId,
+                                yearList.stream()
+                                        .map(CollegeClass::getCollegeClassId)//当前节点的id就专业的父节点
+                                        .collect(Collectors.toList()))
+                        .eq(CollegeClass::getType, NodeType.MAJOR.getCode())
+        );
+        return major;
+    }
+
+    /**
+     * 创建评奖年度校验
+     * @param request 请求参数
+     * @return 请求创建评奖年度,有哪些年级可以进行评奖,会存在多个同名的年级集合(这个返回值就为减少查询数据库)
+     */
+    private List<CollegeClass> checkCreateAnnuPrize(CreateAnnuPrize request) {
         //开始时间<结束时间
         if (request.getStartTime().after(request.getEndTime())) {
             throw new ServiceException("开始时间不能大于结束时间");
@@ -63,7 +260,7 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
             throw new ServiceException("选择学生手册年度不存在");
         }
         //查询年级list
-        List<CollegeClass> gradeList = CollegeClassMapper.selectList(
+        List<CollegeClass> gradeList = collegeClassMapper.selectList(
                 new LambdaQueryWrapper<CollegeClass>()
                         .in(CollegeClass::getCollegeName, request.getGradeLevelRequired())
                         .eq(CollegeClass::getType, NodeType.GRADE.getCode())
@@ -75,6 +272,7 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
                 throw new ServiceException("选择年级不存在");
             }
         });
+        return gradeList;
     }
 }
 

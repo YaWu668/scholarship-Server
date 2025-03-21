@@ -40,12 +40,38 @@ public class CalcUtil {
         return evalRound(expression,0);
     }
 
-    public static void main(String[] args) {
-        System.out.println("1+2*3 = " + evalRound("1+2*3"));         // 输出 7
-        System.out.println("50%+25% = " + evalRound("25.5%+25.5%"));         // 输出  0.51
-        System.out.println("200*50% = " + evalRound("200*1.1%"));         // 输出 2.2
 
-        System.out.println(CalcUtil.evalRound("200*50%")); //100.0
+    /**
+     * 计算数学表达式，并将结果截断到指定小数位数（只舍不入）
+     * @param expression 数学表达式
+     * @param scale 保留的小数位数
+     * @return 截断后的结果 BigDecimal
+     */
+    public static BigDecimal evalTruncate(String expression, int scale) {
+        BigDecimal result = eval(expression);
+        return result.setScale(scale, RoundingMode.DOWN);
+    }
+
+    /**
+     * 计算数学表达式，并将结果截断到整数部分（只舍不入）
+     * @param expression 数学表达式
+     * @return 截断后的结果 BigDecimal
+     */
+    public static BigDecimal evalTruncate(String expression) {
+        return evalTruncate(expression, 0);
+    }
+
+    public static void main(String[] args) {
+        System.out.println("四舍五入示例:");
+        System.out.println("1+2*3 = " + evalRound("1+2*3"));         // 输出 7
+        System.out.println("50%+25% = " + evalRound("25.5%+25.5%")); // 输出 0.51 四舍五入为 1
+        System.out.println("50*79% = " + evalRound("50*79%"));      // 输出 39.5 四舍五入为 40
+
+        System.out.println("\n截断处理示例:");
+        System.out.println("25.5%+25.5% (0位小数) = " + evalTruncate("25.5%+25.5%")); // 输出 0
+        System.out.println("50*79% (0位小数) = " + evalTruncate("50*79%"));           // 输出 39
+        System.out.println("0.9 (0位小数) = " + evalTruncate("0.9"));                 // 输出 0
+        System.out.println("1.2 (0位小数) = " + evalTruncate("1.2"));
 
     }
 
