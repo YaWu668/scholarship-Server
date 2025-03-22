@@ -106,6 +106,10 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     * 学分积(成绩变化一次计算一次)
     */
     private String creditCredits;
+    /**
+     * 学手册分数(90为合格)
+     */
+    private String totalPoints;
 
    /**
     * 平均英语成绩 nacos设置70
