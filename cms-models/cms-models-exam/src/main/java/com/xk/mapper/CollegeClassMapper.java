@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
+import com.xk.pojo.vo.CreateStudentsApllyInfo;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -434,5 +435,30 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "WHERE cte.type = 'G';\n" +
             "\n")
     Long getStudentCountByNodeId(@Param("nodeId") Long nodeId);
+
+    /**
+     * 根据年级集合绑定学生id集合
+     * @param yearList 年级集合
+     * @return 年级绑定班级学生的集合
+     */
+    @Select({
+            "<script>",
+            "SELECT",
+            "  sc.user_id AS studentId,",
+            "  sc.college_class_id AS classId,",
+            "  M.college_class_id AS majorId",
+            "FROM",
+            "  t_student_class sc",
+            "  INNER JOIN t_college_class G ON sc.college_class_id = G.college_class_id AND G.type = 'G'",
+            "  INNER JOIN t_college_class M ON G.parent_id = M.college_class_id AND M.type = 'M'",
+            "  INNER JOIN t_college_class Y ON M.parent_id = Y.college_class_id AND Y.type = 'Y'",
+            "WHERE",
+            "  Y.college_class_id IN",
+            "  <foreach item='id' collection='yearList' open='(' separator=',' close=')'>",
+            "    #{id}",
+            "  </foreach>",
+            "</script>"
+    })
+    List<CreateStudentsApllyInfo> findStudentsByYearList(@Param("yearList") List<CollegeClass> yearList);
 }
 

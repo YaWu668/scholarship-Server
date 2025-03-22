@@ -5,18 +5,15 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
+import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.config.ScholarshipConfig;
-import com.xk.entity.AnnuHeadCount;
-import com.xk.entity.AnnuPrize;
-import com.xk.entity.CollegeClass;
-import com.xk.entity.YearType;
+import com.xk.entity.*;
 import com.xk.enums.NodeType;
-import com.xk.mapper.AnnuHeadCountMapper;
-import com.xk.mapper.AnnuPrizeMapper;
-import com.xk.mapper.CollegeClassMapper;
-import com.xk.mapper.YearTypeMapper;
+import com.xk.mapper.*;
+import com.xk.pojo.vo.CreateStudentsApllyInfo;
 import com.xk.pojo.vo.dto.CreateAnnuPrize;
 import com.xk.service.AnnuHeadCountService;
+import com.xk.service.AnnuPrizeApplyService;
 import com.xk.service.AnnuPrizeService;
 import com.xk.utils.CalcUtil;
 import lombok.RequiredArgsConstructor;
@@ -51,6 +48,15 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
      * 奖学金配置
      */
     private final ScholarshipConfig sampleConfig;
+    /**
+     * 用户的mapper
+     */
+    private final SysUserMapper userMapper;
+    /**
+     * 申请表mapper
+     */
+    private final AnnuPrizeApplyService announcementService;
+
 
 
     public static AnnuPrize toAnnuPrizeForCreateAnnuPrize(CreateAnnuPrize request) {
@@ -72,14 +78,57 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
         //0.创建评奖年,正常参数校验<br>
         List<CollegeClass> yearList = checkCreateAnnuPrize(request);
         AnnuPrize bean = toAnnuPrizeForCreateAnnuPrize(request);
+        //1.保存评奖年度表
         boolean save = this.save(bean);
         if (!save) {
             throw new ServiceException("创建评奖年度失败");
         }
-        //1.创建年度人数表<br>
+        //2.创建年度人数表<br>
         createYearlyToll(bean,yearList);
-        //2.创建申请表
+        //3.创建申请表
+        createApplyTable(bean,yearList);
         return false;
+    }
+
+    private void createApplyTable(AnnuPrize bean, List<CollegeClass> yearList) {
+        //1.根据年级id集合获取获取子节点(班级类型)绑定学生id集合( 学生id,班级id,专业id)
+        List<CreateStudentsApllyInfo>  apllyInfos= collegeClassMapper.findStudentsByYearList(yearList);
+
+        //2.获取学生4级成绩
+        List<SysUser> users = userMapper.selectList(
+                new LambdaQueryWrapper<SysUser>()
+                        .in(SysUser::getUserId, apllyInfos.stream().map(CreateStudentsApllyInfo::getStudentId).collect(Collectors.toList()))
+        );
+
+        Map<Long, String> english = users.stream().collect(Collectors.toMap(SysUser::getUserId, SysUser::getEnglishLevelFour));
+
+        //写入数据库
+        ArrayList<AnnuPrizeApply> arrayList = new ArrayList<>();
+        apllyInfos.forEach(e->{
+            //基本信息
+            AnnuPrizeApply apply = toAnnuPrizeApplyForCreateStudentsApllyInfo(e);
+            //评奖年度id
+            apply.setAnnuPrizeId(bean.getAnnuPrizeId());
+            //4级
+            apply.setEnglishLevelFour(english.get(e.getStudentId()));
+            arrayList.add(apply);
+        });
+
+        boolean saveBatch = announcementService.saveBatch(arrayList);
+        if (!saveBatch) {
+            throw new ServiceException("创建评奖年度失败");
+        }
+    }
+
+    public static AnnuPrizeApply toAnnuPrizeApplyForCreateStudentsApllyInfo(CreateStudentsApllyInfo e) {
+        if (e == null) {
+            return null;
+        }
+        AnnuPrizeApply annuPrizeApply = new AnnuPrizeApply();
+        annuPrizeApply.setStudnetUserId(e.getStudentId());
+        annuPrizeApply.setCollegeClassId(e.getClassId());
+        annuPrizeApply.setMajorId(e.getMajorId());
+        return annuPrizeApply;
     }
 
     /**

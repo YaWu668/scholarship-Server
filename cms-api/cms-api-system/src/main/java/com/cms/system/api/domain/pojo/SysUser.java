@@ -236,4 +236,10 @@ public class SysUser extends BaseEntity implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date loginDate;
+    /**
+     * 英语4级
+     */
+    @ExcelProperty(value = "英语4级", index = 21)
+    @ApiModelProperty(value = "英语4级", position = 26)
+    private String englishLevelFour;
 }

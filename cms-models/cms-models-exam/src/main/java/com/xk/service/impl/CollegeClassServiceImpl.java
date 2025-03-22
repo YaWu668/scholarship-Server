@@ -383,6 +383,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         checkUserName(list,"college".equals(type)?
                 SysRoleEnum.COLLEGE_ADMIN:
                 ("teacher".equals(type)?SysRoleEnum.TEACHER:SysRoleEnum.STUDENT));
+        //todo 这些用户都有指定角色
+//        checkUserRole(list,);
         //根据导入类型进行校验
         boolean isLandscape = false;
         if("college".equals(type)){
