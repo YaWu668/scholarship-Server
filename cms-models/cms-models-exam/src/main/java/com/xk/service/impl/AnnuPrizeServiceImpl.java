@@ -56,6 +56,15 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
      * 申请表mapper
      */
     private final AnnuPrizeApplyService announcementService;
+    /**
+     * 评奖年度表mapper
+     */
+    private final AnnuPrizeMapper annuPrizeMapper;
+    /**
+     * 试卷表mapper
+     */
+    private final TestPaperMapper testPaperMapper;
+
 
 
 
@@ -99,8 +108,18 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
                 new LambdaQueryWrapper<SysUser>()
                         .in(SysUser::getUserId, apllyInfos.stream().map(CreateStudentsApllyInfo::getStudentId).collect(Collectors.toList()))
         );
-
+        //map key:学生id value:4级分数
         Map<Long, String> english = users.stream().collect(Collectors.toMap(SysUser::getUserId, SysUser::getEnglishLevelFour));
+
+        //3.获取学手册成绩,根据学生手册学年id和学生id进行获取对应学生的成绩
+        List<TestPaper> paperList = testPaperMapper.selectList(
+                new LambdaQueryWrapper<TestPaper>()
+                        .eq(TestPaper::getYearTypeId, bean.getYearTypeId())
+                        .in(TestPaper::getUserId, apllyInfos.stream().map(CreateStudentsApllyInfo::getStudentId).collect(Collectors.toList()))
+        );
+
+        //学生手册试卷 转为map key为userId value为分数
+        Map<Long, String> paperMap = paperList.stream().collect(Collectors.toMap(TestPaper::getUserId, e -> e.getTotalPoints().toString()));
 
         //写入数据库
         ArrayList<AnnuPrizeApply> arrayList = new ArrayList<>();
@@ -111,6 +130,7 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
             apply.setAnnuPrizeId(bean.getAnnuPrizeId());
             //4级
             apply.setEnglishLevelFour(english.get(e.getStudentId()));
+            apply.setTotalPoints(paperMap.get(e.getStudentId()));
             arrayList.add(apply);
         });
 
