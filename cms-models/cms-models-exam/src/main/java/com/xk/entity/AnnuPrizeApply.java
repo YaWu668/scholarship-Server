@@ -40,10 +40,7 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     */
     private Long studnetUserId;
 
-   /**
-    * 老师表的id
-    */
-    private Long teacherUserId;
+
 
    /**
     * 班级表的id
