@@ -157,4 +157,8 @@ public class SchoolController extends BaseController {
         return Response.success(annuPrizeService.getAnnuPrizeList(dto));
     }
 
+    /**
+     * 跟节点id查看成绩列表
+     */
+
 }

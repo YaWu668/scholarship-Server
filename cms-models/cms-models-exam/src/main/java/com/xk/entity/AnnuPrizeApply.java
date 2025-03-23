@@ -78,7 +78,7 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     private String levelUrl;
 
    /**
-    * 0:驳回(根据条件系统自动判断,不合格直接驳回,老师也可以手动添加为通过) 1:未申请 2:已申请(没有问题申请)  3:通过(也可以手动剔除为驳回) 4:学院审核 5:学校审核 6.申请成功
+    * 项目状态 -2:学校  -1:学院拒绝    0:驳回(根据条件系统自动判断,不合格直接驳回,老师也可以手动添加为通过) 1:未申请 2:已申请(没有问题申请)  3:通过(也可以手动剔除为驳回) 4:学院审核 5:学校审核 6.申请成2功
     */
     private String status;
 
