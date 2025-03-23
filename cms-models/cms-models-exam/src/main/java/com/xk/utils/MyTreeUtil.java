@@ -2,11 +2,9 @@ package com.xk.utils;
 
 import com.xk.entity.CollegeClass;
 import com.xk.enums.NodeType;
-import com.xk.mapper.CollegeClassMapper;
-import com.xk.pojo.vo.TreeNode;
+import com.xk.pojo.TreeNode;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class MyTreeUtil {
 

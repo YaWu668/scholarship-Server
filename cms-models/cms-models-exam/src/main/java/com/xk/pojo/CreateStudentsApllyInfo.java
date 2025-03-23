@@ -1,4 +1,4 @@
-package com.xk.pojo.vo;
+package com.xk.pojo;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

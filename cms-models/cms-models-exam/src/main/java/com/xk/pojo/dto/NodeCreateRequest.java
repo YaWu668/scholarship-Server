@@ -1,4 +1,4 @@
-package com.xk.pojo.vo.dto;
+package com.xk.pojo.dto;
 
 import lombok.Data;
 import org.hibernate.validator.constraints.Length;

@@ -3,7 +3,6 @@ package com.xk.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.lang.Assert;
-import cn.hutool.core.lang.tree.TreeUtil;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.excel.util.StringUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -33,9 +32,10 @@ import com.xk.mapper.CollegeClassMapper;
 import com.xk.mapper.InstituteClassMapper;
 import com.xk.mapper.StudentClassMapper;
 import com.xk.mapper.TeacherClassMapper;
-import com.xk.pojo.vo.TreeNode;
-import com.xk.pojo.vo.dto.NodeCreateRequest;
-import com.xk.pojo.vo.dto.NodeUpdateRequest;
+import com.xk.pojo.TreeNode;
+import com.xk.pojo.dto.NodeCreateRequest;
+import com.xk.pojo.dto.NodeUpdateRequest;
+import com.xk.pojo.vo.YearlyNumberVo;
 import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
 import com.xk.utils.MyTreeUtil;
@@ -111,6 +111,14 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * 学院班级对照表
      */
     private final InstituteClassService instituteClassService;
+    /**
+     * 年度人数
+     */
+    private final AnnuHeadCountService annuHeadCountService;
+    /**
+     * 年度表
+     */
+    private final AnnuPrizeService annuPrizeService;
 
     @Transactional
     @Override
@@ -764,6 +772,48 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             List<TreeNodeUserVO> userVOS = baseMapper.selectTeacherAndStudents(nodeId, userName, nickName);
             return CollUtil.isEmpty(userVOS)? Collections.emptyList():userVOS;
         }
+    }
+
+    @Override
+    public YearlyNumberVo selecyYearlyNumberByNodeIdAndYearlyId(Long nodeId, Long yearlyId) {
+        //1.查询节点
+        CollegeClass node = this.getById(nodeId);
+        if(node == null){
+            throw new ServiceException("节点不存在");
+        }
+        //2.查询年份
+        AnnuPrize yearly = annuPrizeService.getById(yearlyId);
+        if(yearly == null){
+            throw new ServiceException("年份不存在");
+        }
+        //3.根据节点id和年份id查询
+        AnnuHeadCount headCount = annuHeadCountService.getOne(
+                new LambdaQueryWrapper<AnnuHeadCount>()
+                        .eq(AnnuHeadCount::getCollegeClassId, node.getCollegeClassId())
+                        .eq(AnnuHeadCount::getAnnuPrizeId, yearlyId)
+                        .eq(AnnuHeadCount::getCountType, node.getType())
+        );
+        if(headCount == null){
+            throw new ServiceException("该节点下没有该年份的数据");
+        }
+        //6.返回数据
+        return null;
+    }
+
+    public static YearlyNumberVo toYearlyNumberVoForAnnuHeadCount(AnnuHeadCount annuHeadCount) {
+        if (annuHeadCount == null) {
+            return null;
+        }
+        YearlyNumberVo yearlyNumberVo = new YearlyNumberVo();
+        yearlyNumberVo.setTotal(annuHeadCount.getTotal());
+        yearlyNumberVo.setWinningTotal(annuHeadCount.getWinningTotal());
+        yearlyNumberVo.setCountWinningTotal(annuHeadCount.getCountWinningTotal());
+        yearlyNumberVo.setUseWinningTotal(annuHeadCount.getUseWinningTotal());
+        yearlyNumberVo.setGrandPrize(annuHeadCount.getGrandPrize());
+        yearlyNumberVo.setFirstPrize(annuHeadCount.getFirstPrize());
+        yearlyNumberVo.setSecondPrize(annuHeadCount.getSecondPrize());
+        yearlyNumberVo.setThirdPrize(annuHeadCount.getThirdPrize());
+        return yearlyNumberVo;
     }
 
     @Override

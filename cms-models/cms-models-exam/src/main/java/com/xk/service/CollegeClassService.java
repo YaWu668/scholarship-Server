@@ -11,14 +11,13 @@ import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
 import com.xk.enums.NodeType;
-import com.xk.pojo.vo.TreeNode;
-import com.xk.pojo.vo.dto.NodeCreateRequest;
-import com.xk.pojo.vo.dto.NodeUpdateRequest;
+import com.xk.pojo.TreeNode;
+import com.xk.pojo.dto.NodeCreateRequest;
+import com.xk.pojo.dto.NodeUpdateRequest;
+import com.xk.pojo.vo.YearlyNumberVo;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
-import javax.validation.Valid;
-import javax.validation.constraints.Pattern;
 import java.util.List;
 
 
@@ -30,6 +29,15 @@ import java.util.List;
  * @since 2024-12-14 23:59:51
  */
 public interface CollegeClassService extends IService<CollegeClass> {
+
+
+    /**
+     * 根据节点id和年度id获取,当前节点设置年度人数
+     * @param nodeId 节点id
+     * @param yearlyId 年度id
+     * @return
+     */
+    YearlyNumberVo selecyYearlyNumberByNodeIdAndYearlyId(Long nodeId, Long yearlyId);
 
     /**
      * 传入节点id获取当前节点下面绑定学生总人
@@ -198,7 +206,6 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return true:更新成功,false:更新失败
      */
     boolean updateNode( NodeUpdateRequest request);
-
 
 }
 

@@ -4,13 +4,11 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
-import com.xk.pojo.vo.CreateStudentsApllyInfo;
+import com.xk.pojo.CreateStudentsApllyInfo;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
-import javax.validation.constraints.NotBlank;
-import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 

@@ -1,4 +1,4 @@
-package com.xk.pojo.vo.dto;
+package com.xk.pojo.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;

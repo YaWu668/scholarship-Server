@@ -2,7 +2,7 @@ package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.entity.AnnuPrize;
-import com.xk.pojo.vo.dto.CreateAnnuPrize;
+import com.xk.pojo.dto.CreateAnnuPrize;
 
 import javax.validation.Valid;
 
