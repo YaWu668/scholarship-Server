@@ -50,6 +50,7 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.*;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -264,6 +265,12 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         // 校验节点名称唯一性
         validateNodeNameUniqueness(request, nodeType);
 
+        // 校验年级类型命名,只能 xxxx级进行命名
+        if (nodeType == NodeType.GRADE) {
+            validateGradeType(request);
+        }
+
+
         // 构建节点实体
         CollegeClass node = buildNodeEntity(request, nodeType);
 
@@ -274,6 +281,18 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             throw new ServiceException("节点名称已存在");
         } catch (DataIntegrityViolationException e) {
             throw new ServiceException("数据不合法，请检查父节点是否存在");
+        }
+    }
+    // 定义正则表达式
+    private static final String LEVEL_REGEX = "^\\d{4}级$";
+
+    /**
+     * 年级类型命名校验
+     * @param request
+     */
+    private void validateGradeType(NodeCreateRequest request) {
+        if(!Pattern.matches(LEVEL_REGEX, request.getCollegeName())){
+            throw new ServiceException("年级命名格式不正确,请使用xxxx级进行命名");
         }
     }
 

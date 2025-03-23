@@ -30,7 +30,7 @@ public class ScholarshipAdminController {
     private final AnnuPrizeService annuPrizeService;
 
     /**
-     * 创建评奖年度
+     * 创建评奖年度,过程会  0.创建评奖年,正常参数校验  1.创建年度人数表  2.创建年度人数表,根据选择年级进行创建,从专业进行一级到学院  3.创建申请表
      */
     @PostMapping("/createAnnuPrize")
     @Log(title = "创建评奖年度", businessType = BusinessType.INSERT)
