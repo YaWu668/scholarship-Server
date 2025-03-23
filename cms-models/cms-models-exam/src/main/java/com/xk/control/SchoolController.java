@@ -158,7 +158,12 @@ public class SchoolController extends BaseController {
     }
 
     /**
-     * 跟节点id查看成绩列表
+     * 根据专业节点和评奖年度id进行查询成绩排名
      */
+    @GetMapping("/getMajorRanking")
+    @Log(title = "根据专业节点和评奖年度id进行查询成绩排名", businessType = BusinessType.OTHER)
+    public Response<PageDTO<?>> getMajorRanking(Long nodeId, Long yearlyId){
+        return Response.success(collegeClassService.getMajorRanking(nodeId,yearlyId));
+    }
 
 }

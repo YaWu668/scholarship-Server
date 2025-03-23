@@ -209,7 +209,12 @@ public interface CollegeClassService extends IService<CollegeClass> {
      */
     boolean updateNode( NodeUpdateRequest request);
 
-
-
+    /**
+     * 根据专业节点和年度id获取专业排名
+     * @param nodeId
+     * @param yearlyId
+     * @return
+     */
+    PageDTO<?> getMajorRanking(Long nodeId, Long yearlyId);
 }
 

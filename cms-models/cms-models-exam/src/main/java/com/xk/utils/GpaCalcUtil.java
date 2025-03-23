@@ -1,0 +1,122 @@
+package com.xk.utils;
+
+import com.xk.entity.Scores;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+public class GpaCalcUtil {
+
+    /**
+     * 默认要求的成绩类别值：只有"正考"才参与计算
+     */
+    private static final String gradeCategoryVal = "正考";
+    /**
+     * 默认要求的是否计算学分积标志：只有"Y"才参与计算
+     */
+    private static final String isCreditCreditsVal = "Y";
+
+    /**
+     * 计算学分绩 <br>
+     * 学分绩 = ∑(学分 × 成绩) / ∑(学分)<br>
+     * 1. 仅当 gradeCategory == "正考" 且 isCreditCredits == "Y" 时才参与计算<br>
+     * 2. 保留两位小数<br>
+     *
+     * @param scoresList QScores列表
+     * @return 保留两位小数的学分绩，若无符合条件的课程则返回 0.00
+     */
+    public static BigDecimal calculateGpa(List<Scores> scoresList) {
+        if (scoresList == null || scoresList.isEmpty()) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        // 分子：∑(学分 × 成绩)
+        BigDecimal sumCreditTimesScore = BigDecimal.ZERO;
+        // 分母：∑(学分)
+        BigDecimal sumCredit = BigDecimal.ZERO;
+
+        for (Scores qScores : scoresList) {
+            // 仅当满足“正考” & “Y”时才参与计算
+            if (gradeCategoryVal.equals(qScores.getGradeCategory())
+                    && isCreditCreditsVal.equals(qScores.getIsCreditCredits())) {
+                // 尝试转换学分
+                BigDecimal credit = parseToBigDecimal(qScores.getCredits());
+                // 尝试转换成绩
+                BigDecimal score = parseToBigDecimal(qScores.getScores());
+
+                // 跳过空或非数字的情况
+                if (credit == null || score == null) {
+                    continue;
+                }
+
+                // 累加
+                sumCreditTimesScore = sumCreditTimesScore.add(credit.multiply(score));
+                sumCredit = sumCredit.add(credit);
+            }
+        }
+
+        // 若总学分为0，则直接返回0.00，避免除数为0
+        if (sumCredit.compareTo(BigDecimal.ZERO) == 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        // 计算学分绩
+        BigDecimal gpa = sumCreditTimesScore.divide(sumCredit, 2, RoundingMode.HALF_UP);
+        return gpa;
+    }
+
+    /**
+     * 可根据需要，提供对字符串->BigDecimal的转换，并做安全处理
+     *
+     * @param val 字符串
+     * @return 转换后的 BigDecimal，若无法转换则返回 null
+     */
+    private static BigDecimal parseToBigDecimal(String val) {
+        if (val == null || val.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(val.trim());
+        } catch (NumberFormatException e) {
+            // 遇到非数值字符串，可记录日志或直接返回null
+            return null;
+        }
+    }
+
+    public static void main(String[] args) {
+        List<Scores> list = new ArrayList<>();
+
+        Scores s1 = new Scores();
+        s1.setGradeCategory("正考");
+        s1.setIsCreditCredits("Y");
+        s1.setCredits("3");
+        s1.setScores("90");
+
+        Scores s2 = new Scores();
+        s2.setGradeCategory("正考");
+        s2.setIsCreditCredits("Y");
+        s2.setCredits("2");
+        s2.setScores("80");
+
+        Scores s3 = new Scores();
+        s3.setGradeCategory("重修");
+        s3.setIsCreditCredits("Y");
+        s3.setCredits("2");
+        s3.setScores("75");
+
+        list.add(s1);
+        list.add(s2);
+        list.add(s3);
+
+        // 只计算正考 + Y
+        // sumCreditTimesScore = 3*90 + 2*80 = 270 + 160 = 430
+        // sumCredit = 3 + 2 = 5
+        // GPA = 430 / 5 = 86.00
+        System.out.println("GPA = " + GpaCalcUtil.calculateGpa(list));
+    }
+
+
+}

@@ -28,10 +28,7 @@ import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.*;
 import com.xk.enums.NodeType;
 import com.xk.enums.SysRoleEnum;
-import com.xk.mapper.CollegeClassMapper;
-import com.xk.mapper.InstituteClassMapper;
-import com.xk.mapper.StudentClassMapper;
-import com.xk.mapper.TeacherClassMapper;
+import com.xk.mapper.*;
 import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.NodeCreateRequest;
 import com.xk.pojo.dto.NodeUpdateRequest;
@@ -119,7 +116,14 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * 年度表
      */
     private final AnnuPrizeService annuPrizeService;
-
+    /**
+     * 奖学金申请表
+     */
+    private final AnnuPrizeApplyMapper annuPrizeApplyMapper;
+    /**
+     * 成绩表
+     */
+    private final ScoresMapper scoresMapper;
     @Transactional
     @Override
     public int deleteNode(Long nodeId) {
@@ -1089,6 +1093,71 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         }
         byId.setCollegeName(request.getCollegeName());
         return  this.updateById(byId);
+    }
+
+    @Override
+    public PageDTO<?> getMajorRanking(Long nodeId, Long yearlyId) {
+        //校验参数
+        checkNodeIdAndYearlyId(nodeId, yearlyId);
+        //1.查询申请表
+        List<AnnuPrizeApply> list = getApplyRanking(nodeId, yearlyId);
+        //2.根据申请表查询成绩表 key:申请表id value:成绩表List集合
+        Map<Long,List<Scores>> scoreMap= getScoreRanking(list);
+        return null;
+    }
+
+    /**
+     * 根据申请表查询对应成绩表,
+     * @param list
+     * @return Map<Long,List<Scores>> key:奖学金申请表id value:成绩表List集合
+     */
+    private Map<Long,List<Scores>> getScoreRanking(List<AnnuPrizeApply> list) {
+        //1.转申请表id
+        List<Long> ids = list.stream().map(e -> e.getAnnuPrizeId()).collect(Collectors.toList());
+        //2.根据申请表id查询成绩表
+        List<Scores> scoresList = scoresMapper.selectList(
+                new LambdaQueryWrapper<Scores>()
+                        .in(Scores::getAnnuPrizeApplyId, ids)
+        );
+        //3.封装数据
+        return scoresList.stream().collect(Collectors.groupingBy(Scores::getAnnuPrizeApplyId));
+    }
+
+    /**
+     * 根据年度id和节点id获取奖学申请表
+     * @param nodeId
+     * @param yearlyId
+     * @return List<AnnuPrizeApply>
+     */
+    private List<AnnuPrizeApply> getApplyRanking(Long nodeId, Long yearlyId) {
+        List<AnnuPrizeApply> applyList = annuPrizeApplyMapper.selectList(
+                new LambdaQueryWrapper<AnnuPrizeApply>()
+                        .eq(AnnuPrizeApply::getMajorId, nodeId)//从专业节点查看搜索列表
+                        .eq(AnnuPrizeApply::getAnnuPrizeId, yearlyId)
+        );
+        return applyList;
+    }
+
+    /**
+     * 校验年度和节点
+     * @param nodeId 节点id
+     * @param yearlyId 年度id
+     */
+    private void checkNodeIdAndYearlyId(Long nodeId, Long yearlyId) {
+        //节点类型校验
+        CollegeClass aClass = this.getById(nodeId);
+        if (aClass == null) {
+            throw new ServiceException("节点不存在");
+        }
+        if (NodeType.fromCode(aClass.getType()) != NodeType.MAJOR){
+            throw new ServiceException("查询节点类型错误,查看申请列表只能专业节点可以进行查看");
+        }
+
+        AnnuPrize annuPrize = annuPrizeService.getById(yearlyId);
+        if (annuPrize == null) {
+            throw new ServiceException("年份不存在");
+        }
+
     }
 
     /**
