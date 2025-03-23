@@ -16,6 +16,7 @@ import com.xk.mapper.*;
 import com.xk.pojo.CreateStudentsApllyInfo;
 import com.xk.pojo.dto.AnnuPrizeDto;
 import com.xk.pojo.dto.CreateAnnuPrize;
+import com.xk.pojo.dto.UpdateAnnuPrize;
 import com.xk.pojo.vo.AnnuPrizeVo;
 import com.xk.service.AnnuHeadCountService;
 import com.xk.service.AnnuPrizeApplyService;
@@ -132,6 +133,33 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
         });
 
         return pageDTO;
+    }
+
+    @Override
+    @Transactional
+    public boolean updateAnnuPrize(UpdateAnnuPrize request) {
+        AnnuPrize annuPrize = this.getById(request.getAnnuPrizeId());
+        if (annuPrize == null) {
+            throw new ServiceException("评奖年度不存在");
+        }
+        //校验 开始时间<结束时间
+        if (request.getStartTime().after(request.getEndTime())) {
+            throw new ServiceException("开始时间不能大于结束时间");
+        }
+        //根据id进行修改
+        return this.updateById(annuPrize);
+    }
+
+    private static void toAnnuPrizeForUpdateAnnuPrize(UpdateAnnuPrize request, AnnuPrize annuPrize) {
+        if (request == null) {
+            return ;
+        }
+        if (annuPrize == null) {
+            return ;
+        }
+        annuPrize.setAnnuPrizeName(request.getAnnuPrizeName());
+        annuPrize.setStartTime(request.getStartTime());
+        annuPrize.setEndTime(request.getEndTime());
     }
 
     public static AnnuPrizeVo toAnnuPrizeVoFroAnnuPrize(AnnuPrize e) {

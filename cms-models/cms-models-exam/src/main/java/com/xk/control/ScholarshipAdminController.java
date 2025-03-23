@@ -6,6 +6,7 @@ import com.cms.common.log.enums.BusinessType;
 import com.xk.pojo.dto.CreateAnnuPrize;
 import com.xk.pojo.dto.NodeCreateRequest;
 import com.xk.pojo.dto.NodeUpdateRequest;
+import com.xk.pojo.dto.UpdateAnnuPrize;
 import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
 import lombok.RequiredArgsConstructor;
@@ -74,7 +75,7 @@ public class ScholarshipAdminController {
      */
     @PutMapping("/updateAnnuPrize")
     @Log(title = "修改评奖年度", businessType = BusinessType.UPDATE)
-    public Response<?> updateAnnuPrize(@Valid @RequestBody CreateAnnuPrize request) {
-        return annuPrizeService.createAnnuPrize(request) ? Response.success("修改成功") : Response.error("修改失败");
+    public Response<?> updateAnnuPrize(@Valid @RequestBody UpdateAnnuPrize request) {
+        return annuPrizeService.updateAnnuPrize(request) ? Response.success("修改成功") : Response.error("修改失败");
     }
 }
