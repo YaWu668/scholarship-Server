@@ -20,7 +20,7 @@ import javax.validation.constraints.Pattern;
 import java.util.List;
 
 /**
- * 学校操作控制器
+ * 学校操作控制器,基本属于公共
  */
 @RestController
 @RequiredArgsConstructor
@@ -118,5 +118,13 @@ public class SchoolController extends BaseController {
         return Response.success(collegeClassService.getStudentCountByNodeId(nodeId,NodeType.fromCode(nodeType)));
     }
 
+    /**
+     * 获取评奖人数node节点,获取树结构节点 (不包含班级节点)
+     */
+    @GetMapping("/getAwardsNumberNode")
+    @Log(title = "获取评奖人数node节点", businessType = BusinessType.OTHER)
+    public Response<List<TreeNode>> getAwardsNumberNode(){
+        return Response.success(collegeClassService.getAwardsNumberNode());
+    }
 
 }

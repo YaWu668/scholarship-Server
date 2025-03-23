@@ -46,6 +46,12 @@ public interface CollegeClassService extends IService<CollegeClass> {
     List<TreeNode> getTreeNode();
 
     /**
+     *全角色(学生除外)获取树结构节点 (不包含班级节点)
+     * @return
+     */
+    List<TreeNode> getAwardsNumberNode();
+
+    /**
      * 获取当前用户节点(包括父节点,和自己在子节点 )
      * @return 拥有的节点和所有对应父节点(老师和学院都可以使用这个方法,已经去重,并且构建好结构)
      */
@@ -192,5 +198,7 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return true:更新成功,false:更新失败
      */
     boolean updateNode( NodeUpdateRequest request);
+
+
 }
 

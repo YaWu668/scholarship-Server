@@ -754,6 +754,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     @Override
     public List<TreeNodeUserVO> listUsersByNode(Long nodeId, NodeType nodeType, String userName, String nickName) {
+        //todo 权限校验,判断当前id属不属于用户自己,实现方法,获取用户全部节点,进行判断
+
         // 根据节点类型选择不同的关联表逻辑
         if (nodeType == NodeType.COLLEGE) { // C类型节点
             List<TreeNodeUserVO> userVOS = baseMapper.selectInstituteUsers(nodeId, userName, nickName);
@@ -793,6 +795,34 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         }
         //2.不是管理员，获取对应节点
         return this.getOwnAllNode();
+    }
+
+    @Override
+    public List<TreeNode> getAwardsNumberNode() {
+        //获取用户当前拥有的节点
+        List<TreeNode> treeNode = this.getTreeNode();
+        if(CollUtil.isEmpty(treeNode)){
+            return Collections.emptyList();
+        }
+        //递归去除班级节点
+        for (TreeNode node : treeNode){
+            recursionRemoveClassNode(node);
+        }
+        return treeNode;
+    }
+
+    private void recursionRemoveClassNode(TreeNode node){
+        //结束条件
+        if (node == null ||  CollUtil.isEmpty(node.getChildren())){
+            return;
+        }
+        for (TreeNode child : node.getChildren()) {
+            if (NodeType.fromCode(node.getType()) == NodeType.MAJOR){
+                node.setChildren(null);
+            }
+            recursionRemoveClassNode(child);
+        }
+
     }
 
     @Override
