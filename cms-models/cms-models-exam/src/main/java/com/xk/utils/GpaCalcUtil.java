@@ -86,6 +86,51 @@ public class GpaCalcUtil {
         }
     }
 
+    /**
+     * 计算学分绩，并先将计算结果保留三位小数（四舍五入），
+     * 再将中间结果四舍五入到保留两位小数。
+     * 学分绩 = ∑(学分 × 成绩) / ∑(学分)
+     * 仅当 gradeCategory == "正考" 且 isCreditCredits == "Y" 时才参与计算
+     *
+     * @param scoresList QScores列表
+     * @return 保留两位小数的学分绩，若无符合条件的课程则返回 0.00
+     */
+    public static BigDecimal calculateGpaRoundThirdDigit(List<Scores> scoresList) {
+        // 判断成绩列表是否为空或无数据，若为空，返回0.00
+        if (scoresList == null || scoresList.isEmpty()) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        BigDecimal sumCreditTimesScore = BigDecimal.ZERO;
+        BigDecimal sumCredit = BigDecimal.ZERO;
+        // 遍历成绩列表，计算学分绩的分子和分母
+        for (Scores qScores : scoresList) {
+            // 仅计算符合特定条件的成绩
+            if (gradeCategoryVal.equals(qScores.getGradeCategory())
+                    && isCreditCreditsVal.equals(qScores.getIsCreditCredits())) {
+                BigDecimal credit = parseToBigDecimal(qScores.getCredits());
+                BigDecimal score = parseToBigDecimal(qScores.getScores());
+                // 忽略无效的成绩或学分数据
+                if (credit == null || score == null) {
+                    continue;
+                }
+                // 累加学分 × 成绩的值
+                sumCreditTimesScore = sumCreditTimesScore.add(credit.multiply(score));
+                // 累加学分
+                sumCredit = sumCredit.add(credit);
+            }
+        }
+        // 如果总学分为0，返回0.00
+        if (sumCredit.compareTo(BigDecimal.ZERO) == 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        // 先计算出中间值，保留3位小数（四舍五入）
+        BigDecimal intermediateGpa = sumCreditTimesScore.divide(sumCredit, 3, RoundingMode.HALF_UP);
+        // 最后将结果四舍五入保留2位小数
+        return intermediateGpa.setScale(2, RoundingMode.HALF_UP);
+    }
+
     public static void main(String[] args) {
         List<Scores> list = new ArrayList<>();
 
