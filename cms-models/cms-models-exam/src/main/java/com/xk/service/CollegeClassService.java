@@ -12,8 +12,10 @@ import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
 import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
+import com.xk.pojo.dto.AnnuPrizeDto;
 import com.xk.pojo.dto.NodeCreateRequest;
 import com.xk.pojo.dto.NodeUpdateRequest;
+import com.xk.pojo.vo.AnnuPrizeVo;
 import com.xk.pojo.vo.YearlyNumberVo;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -206,6 +208,8 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return true:更新成功,false:更新失败
      */
     boolean updateNode( NodeUpdateRequest request);
+
+
 
 }
 

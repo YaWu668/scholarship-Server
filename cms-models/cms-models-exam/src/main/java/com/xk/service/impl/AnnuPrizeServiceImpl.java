@@ -1,17 +1,22 @@
 package com.xk.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.config.ScholarshipConfig;
+import com.xk.domain.dto.PageDTO;
 import com.xk.entity.*;
 import com.xk.enums.NodeType;
 import com.xk.mapper.*;
 import com.xk.pojo.CreateStudentsApllyInfo;
+import com.xk.pojo.dto.AnnuPrizeDto;
 import com.xk.pojo.dto.CreateAnnuPrize;
+import com.xk.pojo.vo.AnnuPrizeVo;
 import com.xk.service.AnnuHeadCountService;
 import com.xk.service.AnnuPrizeApplyService;
 import com.xk.service.AnnuPrizeService;
@@ -97,6 +102,54 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
         //3.创建申请表
         createApplyTable(bean,yearList);
         return false;
+    }
+
+    @Override
+    public PageDTO<AnnuPrizeVo> getAnnuPrizeList(AnnuPrizeDto dto) {
+        //构造条件查询列表
+        Page<AnnuPrize> page = dto.toMpPageDefaultSortByCreateTimeDesc();
+        LambdaQueryWrapper<AnnuPrize> queryWrapper = new LambdaQueryWrapper<AnnuPrize>()
+                .like(StrUtil.isNotBlank(dto.getAnnuPrizeName()), AnnuPrize::getAnnuPrizeName, dto.getAnnuPrizeName());
+        this.page(page, queryWrapper);
+
+
+        //根据学生手册年度id查询
+        List<Long> YearTypeIds = new ArrayList<>();
+
+        PageDTO<AnnuPrizeVo> pageDTO = PageDTO.of(page, e -> {
+            AnnuPrizeVo vo = toAnnuPrizeVoFroAnnuPrize(e);
+            YearTypeIds.add(e.getYearTypeId());
+            return vo;
+        });
+        //查询出来 学生手册 专门map key:学生手册id value:学生手册名称
+        Map<Long, String> map = yearTypeMapper.selectList(
+                new LambdaQueryWrapper<YearType>()
+                        .in(YearType::getYearTypeId, YearTypeIds)
+        ).stream().collect(Collectors.toMap(YearType::getYearTypeId, YearType::getYearTypeName));
+        //设置学生手册名称
+        pageDTO.getList().stream().forEach(e->{
+            e.setYearTypeName(map.get(e.getYearTypeId()));
+        });
+
+        return pageDTO;
+    }
+
+    public static AnnuPrizeVo toAnnuPrizeVoFroAnnuPrize(AnnuPrize e) {
+        if (e == null) {
+            return null;
+        }
+        AnnuPrizeVo annuPrizeVo = new AnnuPrizeVo();
+        annuPrizeVo.setAnnuPrizeId(e.getAnnuPrizeId());
+        annuPrizeVo.setAnnuPrizeName(e.getAnnuPrizeName());
+        annuPrizeVo.setStartTime(e.getStartTime());
+        annuPrizeVo.setEndTime(e.getEndTime());
+        annuPrizeVo.setGradeLevelRequired(e.getGradeLevelRequired());
+        annuPrizeVo.setYearTypeId(e.getYearTypeId());
+        annuPrizeVo.setCreateBy(e.getCreateBy())
+                .setUpdateBy(e.getUpdateBy())
+                .setCreateTime(e.getCreateTime())
+                .setUpdateTime(e.getUpdateTime());
+        return annuPrizeVo;
     }
 
     private void createApplyTable(AnnuPrize bean, List<CollegeClass> yearList) {

@@ -1,10 +1,14 @@
 package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.xk.domain.dto.PageDTO;
 import com.xk.entity.AnnuPrize;
+import com.xk.pojo.dto.AnnuPrizeDto;
 import com.xk.pojo.dto.CreateAnnuPrize;
+import com.xk.pojo.vo.AnnuPrizeVo;
 
 import javax.validation.Valid;
+import java.util.List;
 
 
 /**
@@ -23,5 +27,12 @@ public interface AnnuPrizeService extends IService<AnnuPrize> {
      * @return
      */
     boolean createAnnuPrize(@Valid CreateAnnuPrize request);
+
+    /**
+     * 获取评奖年度列表(分页)
+     * @param dto
+     * @return
+     */
+    PageDTO<AnnuPrizeVo> getAnnuPrizeList(AnnuPrizeDto dto);
 }
 

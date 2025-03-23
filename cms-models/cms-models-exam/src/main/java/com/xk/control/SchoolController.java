@@ -6,10 +6,14 @@ import com.cms.common.core.web.domain.Response;
 import com.cms.common.core.web.page.TableDataInfo;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
+import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
+import com.xk.pojo.dto.AnnuPrizeDto;
+import com.xk.pojo.vo.AnnuPrizeVo;
 import com.xk.pojo.vo.YearlyNumberVo;
+import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -31,6 +35,10 @@ public class SchoolController extends BaseController {
      * 学院结构服务
      */
     private final CollegeClassService collegeClassService;
+    /**
+     * 评奖年度服务
+     */
+    private final AnnuPrizeService annuPrizeService;
     /**
      * 获取学校树形结构,老师,管理员,学院可以使用
      */
@@ -84,9 +92,10 @@ public class SchoolController extends BaseController {
                         , userName, nickName);
         return this.getDataTable(list);
     }
-
+    //todo 权限不一定,问辅导员
     /**
      * 人员批量绑定组织,可以绑定学院管理员,学生,老师 (权限范围:学生之外的角色)<br>
+     *
      * 只有存在对应角色才可以进行绑定
      * @param file 文件
      * @param type 学院(college)/老师(teacher)/学生(student)
@@ -108,7 +117,8 @@ public class SchoolController extends BaseController {
 
 
     /**
-     * 传入节点id获取当前节点下面绑定学生总人
+     * 传入节点id获取当前节点下面绑定学生总人<br>
+     * 权限(学生除外)
      * @param nodeId 节点id
      * @param nodeType 节点类型: C:学院,Y:年级,M:专业,G:班级
      * @return
@@ -120,7 +130,7 @@ public class SchoolController extends BaseController {
     }
 
     /**
-     * 获取评奖人数node节点,获取树结构节点 (不包含班级节点)
+     * 获取评奖人数node节点,获取树结构节点 (不包含班级节点) <br>
      */
     @GetMapping("/getAwardsNumberNode")
     @Log(title = "获取评奖人数node节点", businessType = BusinessType.OTHER)
@@ -129,8 +139,8 @@ public class SchoolController extends BaseController {
     }
 
     /**
-     * 根据节点id和年度id获取,当前节点设置年度人数
-     *
+     * 根据节点id和年度id获取,当前节点设置年度人数<br>
+     * 权限(学生除外)
      */
     @GetMapping("/selecyYearlyNumberByNodeIdAndYearlyId")
     @Log(title = "根据节点id和年度id获取,当前节点设置年度人数", businessType = BusinessType.OTHER)
@@ -138,6 +148,13 @@ public class SchoolController extends BaseController {
         return Response.success(collegeClassService.selecyYearlyNumberByNodeIdAndYearlyId(nodeId,yearlyId));
     }
 
-
+    /**
+     * 获取评奖年度列表(分页)
+     */
+    @GetMapping("/getAnnuPrizeList")
+    @Log(title = "获取评奖年度列表", businessType = BusinessType.OTHER)
+    public Response<PageDTO<AnnuPrizeVo>> getYearlyList(AnnuPrizeDto dto){
+        return Response.success(annuPrizeService.getAnnuPrizeList(dto));
+    }
 
 }
