@@ -44,16 +44,5 @@ public class UpdateAnnuPrize {
     @NotBlank(message = "结束时间不能为空")
     @Future(message = "结束时间必须大于当前时间")
     private Date endTime;
-    /**
-     * 学生手册年度id
-     */
-    @NotNull(message = "请选择学生手册的年度选项进行绑定")
-    @Min(value = 1,message = "请输入合法学生手册年度选项")
-    private Long yearTypeId;
-    /**
-     * 选择年级进行评奖,传入的年级的名字,不是年级的id [2020级,2021级]
-     */
-    @NotNull(message = "请选选择年级进行评奖")
-    @Size(min = 1,message = "请选最少一个年级进行评奖")
-    private List<String> gradeLevelRequired;
+
 }
