@@ -68,4 +68,13 @@ public class ScholarshipAdminController {
     public Response<?> updateNode(@Valid @RequestBody NodeUpdateRequest request) {
         return collegeClassService.updateNode(request) ? Response.success("修改成功") : Response.error("修改失败");
     }
+
+    /**
+     * 修改年度
+     */
+    @PutMapping("/updateAnnuPrize")
+    @Log(title = "修改评奖年度", businessType = BusinessType.UPDATE)
+    public Response<?> updateAnnuPrize(@Valid @RequestBody CreateAnnuPrize request) {
+        return annuPrizeService.createAnnuPrize(request) ? Response.success("修改成功") : Response.error("修改失败");
+    }
 }
