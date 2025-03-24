@@ -806,6 +806,20 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         return null;
     }
 
+    @Override
+    public boolean isNodeBelongsToUser(Long nodeId) {
+        //用户id
+        Long userId = SecurityUtils.getUserId();
+        // 获取学院路径所有节点
+        List<CollegeClass> instituteNodes = baseMapper.getInstituteLinkNodeByUserId(userId);
+        // 获取教师路径所有节点
+        List<CollegeClass> teacherNodes = baseMapper.getTeacherLinkNodeByUserId(userId);
+
+        // 检查节点是否存在于任一集合中
+        return instituteNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId)) ||
+                teacherNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId));
+    }
+
     public static YearlyNumberVo toYearlyNumberVoForAnnuHeadCount(AnnuHeadCount annuHeadCount) {
         if (annuHeadCount == null) {
             return null;
@@ -1099,7 +1113,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     @Override
     public PageDTO<MajorRankVo> getMajorRanking(Long nodeId, Long yearlyId) {
-        //校验参数
+        //校验参数,并且校验当节点是否属于当前用户
         checkNodeIdAndYearlyId(nodeId, yearlyId);
         //1.查询申请表
         List<AnnuPrizeApply> list = getApplyRanking(nodeId, yearlyId);
@@ -1258,6 +1272,10 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         }
         if (NodeType.fromCode(aClass.getType()) != NodeType.MAJOR){
             throw new ServiceException("查询节点类型错误,查看申请列表只能专业节点可以进行查看");
+        }
+
+        if(!this.isNodeBelongsToUser(nodeId)){
+            throw new ServiceException("查询节点不属于当前用户,无法查看");
         }
 
         AnnuPrize annuPrize = annuPrizeService.getById(yearlyId);

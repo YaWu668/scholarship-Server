@@ -43,6 +43,12 @@ public interface CollegeClassService extends IService<CollegeClass> {
     YearlyNumberVo selecyYearlyNumberByNodeIdAndYearlyId(Long nodeId, Long yearlyId);
 
     /**
+     * 判断传入节点是否属于当前用户
+     * @param nodeId
+     * @return true(是)/false(否)
+     */
+    boolean isNodeBelongsToUser(Long nodeId);
+    /**
      * 传入节点id获取当前节点下面绑定学生总人
      * @param nodeId 节点id
      * @param nodeType 节点类型
