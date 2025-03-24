@@ -34,7 +34,6 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     * 评奖年度id
     */
     private Long annuPrizeId;
-
    /**
     * 学生表的id
     */
@@ -115,7 +114,15 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     * 平均英语成绩 nacos设置70
     */
     private String averageEnglishScore;
-
+    /**
+     * 备注审核不通过内容,格式如下<br> {  "teacher":"老师审核不通过的备注","college":"学院审核不通过备注","admin":"学校审核不同备注"}<br><br>
+     * {<br>
+     *    "teacher":"老师审核不通过的备注",<br>
+     *    "college":"学院审核不通过备注",<br>
+     *    "admin":"学校审核不同备注"<br>
+     * }
+     */
+    private String remark;
    /**
     * 删除标志（0代表存在 1代表删除）
     */

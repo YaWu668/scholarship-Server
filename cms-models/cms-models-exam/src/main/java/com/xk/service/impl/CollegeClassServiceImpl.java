@@ -32,6 +32,8 @@ import com.xk.mapper.*;
 import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.NodeCreateRequest;
 import com.xk.pojo.dto.NodeUpdateRequest;
+import com.xk.pojo.vo.MajorRankVo;
+import com.xk.pojo.vo.ScoresVo;
 import com.xk.pojo.vo.YearlyNumberVo;
 import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
@@ -1096,14 +1098,119 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
-    public PageDTO<?> getMajorRanking(Long nodeId, Long yearlyId) {
+    public PageDTO<MajorRankVo> getMajorRanking(Long nodeId, Long yearlyId) {
         //校验参数
         checkNodeIdAndYearlyId(nodeId, yearlyId);
         //1.查询申请表
         List<AnnuPrizeApply> list = getApplyRanking(nodeId, yearlyId);
         //2.根据申请表查询成绩表 key:申请表id value:成绩表List集合
         Map<Long,List<Scores>> scoreMap= getScoreRanking(list);
+        //3.根据用户id查询用户表
+        Map<Long, SysUser> userMap = getUserRanking(list);
+        //3.数据封装
+        List<MajorRankVo> voList = list.stream()
+                .map(e -> {
+                    //1.基本信息
+                    MajorRankVo vo = toMajorRankVoForAnnuPrizeApply(e);
+                    //2.成绩信息
+                    List<ScoresVo> scoresVoList = toScoresList(scoreMap.get(e.getAnnuPrizeApplyId()));
+                    vo.setScoresList(scoresVoList);
+                    //3.账号和项目
+                    vo.setUserName(userMap.get(e.getStudnetUserId()).getUserName())
+                            .setNickName(userMap.get(e.getStudnetUserId()).getNickName());
+                    return vo;
+                }).collect(Collectors.toList());
+
         return null;
+    }
+
+    /**
+     * 根据用户id查询用户表
+     * @param list
+     * @return map key:用户id value:用户信息
+     */
+    private Map<Long, SysUser> getUserRanking(List<AnnuPrizeApply> list) {
+        List<Long> ids = list.stream().map(e -> e.getStudnetUserId()).collect(Collectors.toList());
+        return sysUserService.lambdaQuery().in(SysUser::getUserId, ids).list().stream()
+                .collect(Collectors.toMap(SysUser::getUserId, e -> e));
+
+    }
+
+    /**
+     * 转换Scores集合为ScoresVo集合
+     * @param scores
+     * @return
+     */
+    private static List<ScoresVo> toScoresList(List<Scores> scores) {
+        if (scores == null) {
+            return null;
+        }
+        return scores.stream().map(e->{
+            ScoresVo scoresVo = toScoresVoForScores(e);
+            return scoresVo;
+        }).collect(Collectors.toList());
+    }
+
+    /**
+     * 转换Scores为ScoresVo
+     * @param bean
+     * @return
+     */
+    public static ScoresVo toScoresVoForScores(Scores bean) {
+        if (bean == null) {
+            return null;
+        }
+        ScoresVo scoresVo = new ScoresVo();
+        scoresVo.setScoresId(bean.getScoresId());
+        scoresVo.setAnnuPrizeApplyId(bean.getAnnuPrizeApplyId());
+        scoresVo.setSemester(bean.getSemester());
+        scoresVo.setLessonProgramNumber(bean.getLessonProgramNumber());
+        scoresVo.setCourseName(bean.getCourseName());
+        scoresVo.setScores(bean.getScores());
+        scoresVo.setCredits(bean.getCredits());
+        scoresVo.setGradeCategory(bean.getGradeCategory());
+        scoresVo.setIsCreditCredits(bean.getIsCreditCredits());
+        scoresVo.setCreateTime(bean.getCreateTime())
+                .setCreateBy(bean.getCreateBy())
+                .setUpdateTime(bean.getUpdateTime())
+                .setUpdateBy(bean.getUpdateBy());
+        return scoresVo;
+    }
+
+    /**
+     * 转换AnnuPrizeApply为MajorRankVo
+     * @param bean
+     * @return
+     */
+    public static MajorRankVo toMajorRankVoForAnnuPrizeApply(AnnuPrizeApply bean) {
+        if (bean == null) {
+            return null;
+        }
+        MajorRankVo majorRankVo = new MajorRankVo();
+        majorRankVo.setAnnuPrizeApplyId(bean.getAnnuPrizeApplyId());
+        majorRankVo.setAnnuPrizeId(bean.getAnnuPrizeId());
+        majorRankVo.setStudnetUserId(bean.getStudnetUserId());
+        majorRankVo.setCollegeClassId(bean.getCollegeClassId());
+        majorRankVo.setMajorId(bean.getMajorId());
+        majorRankVo.setEnglishLevelFour(bean.getEnglishLevelFour());
+        majorRankVo.setIsUpdateGrade(bean.getIsUpdateGrade());
+        majorRankVo.setUpdateRemark(bean.getUpdateRemark());
+        majorRankVo.setMaterial(bean.getMaterial());
+        majorRankVo.setLevelUrl(bean.getLevelUrl());
+        majorRankVo.setStatus(bean.getStatus());
+        majorRankVo.setMoralEducationPoints(bean.getMoralEducationPoints());
+        majorRankVo.setIsFail(bean.getIsFail());
+        majorRankVo.setDisciplinary(bean.getDisciplinary());
+        majorRankVo.setPhysicalTestScores(bean.getPhysicalTestScores());
+        majorRankVo.setCreditCredits(bean.getCreditCredits());
+        majorRankVo.setTotalPoints(bean.getTotalPoints());
+        majorRankVo.setAverageEnglishScore(bean.getAverageEnglishScore());
+        majorRankVo.setRemark(bean.getRemark());
+        majorRankVo.setCreateBy(bean.getCreateBy())
+                .setCreateTime(bean.getCreateTime())
+                .setUpdateBy(bean.getUpdateBy())
+                .setUpdateTime(bean.getUpdateTime());
+        return majorRankVo;
     }
 
     /**

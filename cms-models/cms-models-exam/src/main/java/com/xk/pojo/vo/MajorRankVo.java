@@ -1,0 +1,135 @@
+package com.xk.pojo.vo;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.xk.entity.BaseEntity;
+import com.xk.entity.Scores;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+/**
+ * 申请表实体类
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@lombok.experimental.Accessors(chain = true)
+public class MajorRankVo extends BaseEntity {
+    /**
+     * 账号
+     */
+    private String userName;
+    /**
+     * 姓名
+     */
+    private String nickName;
+    /**
+
+     /**
+     * 奖学金申请表id
+     */
+    @TableId(type = IdType.AUTO)
+    private Long annuPrizeApplyId;
+
+    /**
+     * 评奖年度id
+     */
+    private Long annuPrizeId;
+
+    /**
+     * 学生表的id
+     */
+    private Long studnetUserId;
+
+
+
+    /**
+     * 班级表的id
+     */
+    private Long collegeClassId;
+
+    /**
+     * 年级表的id
+     */
+    private Long majorId;
+
+    /**
+     * 4级分数(从用户表当中cv),修改时候同时修改用户表的4级成绩
+     */
+    private String englishLevelFour;
+
+    /**
+     * 是否申请修改成绩 0:申请失败(可以重复申请) 1:表示: 没有申请  2:有申请   3:申请成功
+     */
+    private String isUpdateGrade;
+
+    /**
+     * 修改备注(老师对学生的申请修改的备注)
+     */
+    private String updateRemark;
+
+    /**
+     * 修改成绩材料说明
+     */
+    private String material;
+
+    /**
+     * 成绩修改材料证明 URL存储示例: ["URL1","URL2"]
+     */
+    private String levelUrl;
+
+    /**
+     * 项目状态 -2:学校  -1:学院拒绝    0:驳回(根据条件系统自动判断,不合格直接驳回,老师也可以手动添加为通过) 1:未申请 2:已申请(没有问题申请)  3:通过(也可以手动剔除为驳回) 4:学院审核 5:学校审核 6.申请成2功
+     */
+    private String status;
+
+    /**
+     * 德育分 nacos设置85
+     */
+    private String moralEducationPoints;
+
+    /**
+     * 是否挂科 N无挂科 Y有挂科 (无挂科/缓考(个人原因)/旷考/补考/取消),根据导入分数进行判断,有就直接写为Y,或者手动加入成绩
+     */
+    private String isFail;
+
+    /**
+     * 违纪情况,只要有违纪记录,存在不可以评奖
+     */
+    private String disciplinary;
+
+    /**
+     * 体测成绩 (只能导入一次) nacos设置60
+     */
+    private String physicalTestScores;
+
+    /**
+     * 学分积(成绩变化一次计算一次)
+     */
+    private String creditCredits;
+    /**
+     * 学手册分数(90为合格)
+     */
+    private String totalPoints;
+
+    /**
+     * 平均英语成绩 nacos设置70
+     */
+    private String averageEnglishScore;
+    /**
+     * 备注审核不通过内容,格式如下<br> {  "teacher":"老师审核不通过的备注","college":"学院审核不通过备注","admin":"学校审核不同备注"}<br><br>
+     * {<br>
+     *    "teacher":"老师审核不通过的备注",<br>
+     *    "college":"学院审核不通过备注",<br>
+     *    "admin":"学校审核不同备注"<br>
+     * }
+     */
+    private String remark;
+    /**
+     * 数量完全动态
+     */
+    private List<ScoresVo> scoresList;
+}

@@ -12,6 +12,7 @@ import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.AnnuPrizeDto;
 import com.xk.pojo.vo.AnnuPrizeVo;
+import com.xk.pojo.vo.MajorRankVo;
 import com.xk.pojo.vo.YearlyNumberVo;
 import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
@@ -162,7 +163,7 @@ public class SchoolController extends BaseController {
      */
     @GetMapping("/getMajorRanking")
     @Log(title = "根据专业节点和评奖年度id进行查询成绩排名", businessType = BusinessType.OTHER)
-    public Response<PageDTO<?>> getMajorRanking(Long nodeId, Long yearlyId){
+    public Response<PageDTO<MajorRankVo>> getMajorRanking(Long nodeId, Long yearlyId){
         return Response.success(collegeClassService.getMajorRanking(nodeId,yearlyId));
     }
 

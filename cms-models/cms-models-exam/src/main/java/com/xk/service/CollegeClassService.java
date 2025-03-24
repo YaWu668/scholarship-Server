@@ -16,6 +16,7 @@ import com.xk.pojo.dto.AnnuPrizeDto;
 import com.xk.pojo.dto.NodeCreateRequest;
 import com.xk.pojo.dto.NodeUpdateRequest;
 import com.xk.pojo.vo.AnnuPrizeVo;
+import com.xk.pojo.vo.MajorRankVo;
 import com.xk.pojo.vo.YearlyNumberVo;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -215,6 +216,6 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @param yearlyId
      * @return
      */
-    PageDTO<?> getMajorRanking(Long nodeId, Long yearlyId);
+    PageDTO<MajorRankVo> getMajorRanking(Long nodeId, Long yearlyId);
 }
 
