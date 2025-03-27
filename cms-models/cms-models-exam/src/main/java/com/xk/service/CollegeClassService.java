@@ -1,6 +1,7 @@
 package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.web.domain.Response;
 import com.xk.domain.dto.BatchDeleteStudentTeacherDto;
 import com.xk.domain.dto.CollegeClassDto;
@@ -11,13 +12,14 @@ import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
 import com.xk.enums.NodeType;
+import com.xk.enums.SysRoleEnum;
 import com.xk.pojo.TreeNode;
-import com.xk.pojo.dto.AnnuPrizeDto;
+import com.xk.pojo.dto.MajorRanDto;
 import com.xk.pojo.dto.NodeCreateRequest;
 import com.xk.pojo.dto.NodeUpdateRequest;
-import com.xk.pojo.vo.AnnuPrizeVo;
 import com.xk.pojo.vo.MajorRankVo;
 import com.xk.pojo.vo.YearlyNumberVo;
+import com.xk.entity.AnnuPrizeApplyRank;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
@@ -48,6 +50,13 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return true(是)/false(否)
      */
     boolean isNodeBelongsToUser(Long nodeId);
+
+    /**
+     * 判断传入节点是不是属于当前用户,学院人员判断专用
+     * @param nodeId 节点id
+     * @return true(是)/false(否)
+     */
+    boolean isNodeBelongsToCollegeUser(Long nodeId);
     /**
      * 传入节点id获取当前节点下面绑定学生总人
      * @param nodeId 节点id
@@ -210,6 +219,12 @@ public interface CollegeClassService extends IService<CollegeClass> {
     boolean getBatchBinding(HttpServletResponse response);
 
     /**
+     * 判断当前用户是否有角色
+     * @param sysRoleEnums
+     * @return
+     */
+    boolean hasRole(SysRoleEnum... sysRoleEnums) ;
+    /**
      * 更新节点
      * @param request
      * @return true:更新成功,false:更新失败
@@ -217,11 +232,19 @@ public interface CollegeClassService extends IService<CollegeClass> {
     boolean updateNode( NodeUpdateRequest request);
 
     /**
-     * 根据专业节点和年度id获取专业排名
-     * @param nodeId
-     * @param yearlyId
+     * 获取申请报,复杂条件查询
+     * @param dto
      * @return
      */
-    PageDTO<MajorRankVo> getMajorRanking(Long nodeId, Long yearlyId);
+    PageDTO<AnnuPrizeApplyRank> getMajorRanking(MajorRanDto dto);
+    /**
+     * 根据当前节点ID和目标节点类型，查找当前节点下的子节点
+     *
+     * @param currentId 当前节点ID，用于查找当前节点
+     * @param targetType 目标节点类型，表示要查找的子节点的类型
+     * @return 返回符合目标节点类型的子节点列表
+     * @throws ServiceException 如果当前节点不存在或目标节点类型不合法，则抛出服务异常
+     */
+     List<CollegeClass> findChildren(Long currentId, NodeType targetType);
 }
 

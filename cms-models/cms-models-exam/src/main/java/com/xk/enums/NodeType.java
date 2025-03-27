@@ -11,10 +11,10 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum NodeType {
-    COLLEGE('C', "学院"),
-    GRADE('Y', "年级"),
-    MAJOR('M', "专业"),
-    CLASS('G', "班级");
+    COLLEGE('C', "学院",1),
+    GRADE('Y', "年级",2),
+    MAJOR('M', "专业",3),
+    CLASS('G', "班级",4);
     /**
      * 类型
      */
@@ -24,6 +24,11 @@ public enum NodeType {
      * 描述
      */
     private final String description;
+
+    /**
+     * 层级：数值越大层级越低
+     */
+    private final int level;
 
     /**
      * 根据代码获取枚举
@@ -43,10 +48,8 @@ public enum NodeType {
         if (code == null || code.length() != 1) {
             throw new ServiceException("无效的节点类型");
         }
-        try {
-            return NodeType.fromCode(code.charAt(0));
-        } catch (Exception e) {
-            throw new ServiceException("无效的节点类型");
-        }
+        return fromCode(code.charAt(0));
     }
+
+
 }

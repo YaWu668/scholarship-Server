@@ -55,6 +55,7 @@ public class PageQuery {
             throw  new ServiceException("分页参数不合法");
         }
         Page<T> p = Page.of(pageNo, pageSize);
+        // 如果指定了排序字段，则添加排序规则
         if (StringUtils.isNotBlank(sortBy) && isSortByValid(sortBy)) {
             p.addOrder(new OrderItem(sortBy, getIsAscOrDefault()));
         } else if (orders != null) {

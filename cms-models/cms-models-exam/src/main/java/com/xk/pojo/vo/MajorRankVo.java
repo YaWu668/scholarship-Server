@@ -27,11 +27,9 @@ public class MajorRankVo extends BaseEntity {
      */
     private String nickName;
     /**
-
-     /**
      * 奖学金申请表id
      */
-    @TableId(type = IdType.AUTO)
+
     private Long annuPrizeApplyId;
 
     /**
@@ -44,15 +42,13 @@ public class MajorRankVo extends BaseEntity {
      */
     private Long studnetUserId;
 
-
-
     /**
      * 班级表的id
      */
     private Long collegeClassId;
 
     /**
-     * 年级表的id
+     * 专业的id
      */
     private Long majorId;
 
@@ -128,6 +124,11 @@ public class MajorRankVo extends BaseEntity {
      * }
      */
     private String remark;
+    /**
+     * 成绩排名,没有排名为null
+     */
+    private Long creditRank;
+
     /**
      * 数量完全动态
      */

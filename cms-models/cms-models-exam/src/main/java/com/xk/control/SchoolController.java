@@ -11,11 +11,13 @@ import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.AnnuPrizeDto;
+import com.xk.pojo.dto.MajorRanDto;
 import com.xk.pojo.vo.AnnuPrizeVo;
 import com.xk.pojo.vo.MajorRankVo;
 import com.xk.pojo.vo.YearlyNumberVo;
 import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
+import com.xk.entity.AnnuPrizeApplyRank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -159,12 +161,12 @@ public class SchoolController extends BaseController {
     }
 
     /**
-     * 根据专业节点和评奖年度id进行查询成绩排名
+     * 根据节点id点和评奖年度id进行查询成绩排名(学生除外)
      */
     @GetMapping("/getMajorRanking")
     @Log(title = "根据专业节点和评奖年度id进行查询成绩排名", businessType = BusinessType.OTHER)
-    public Response<PageDTO<MajorRankVo>> getMajorRanking(Long nodeId, Long yearlyId){
-        return Response.success(collegeClassService.getMajorRanking(nodeId,yearlyId));
+    public Response<PageDTO<AnnuPrizeApplyRank>> getMajorRanking(MajorRanDto dto){
+        return Response.success(collegeClassService.getMajorRanking(dto));
     }
 
 }

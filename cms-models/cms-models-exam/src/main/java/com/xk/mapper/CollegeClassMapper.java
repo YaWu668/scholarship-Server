@@ -458,5 +458,31 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "</script>"
     })
     List<CreateStudentsApllyInfo> findStudentsByYearList(@Param("yearList") List<CollegeClass> yearList);
+
+    /**
+     * 递归查询子节点
+     *
+     * 该方法使用SQL的WITH RECURSIVE语句来递归查询数据库中与给定ID相关的所有子节点，
+     * 并根据指定的类型过滤结果该方法主要用于查询学院班级树结构中的特定类型子节点，
+     * 例如查询某个班级下的所有子班级
+     *
+     * @param currentId 当前节点ID，用于确定递归查询的起点
+     * @param targetType 目标类型，用于过滤最终查询结果
+     * @return 返回符合条件的学院班级列表
+     */
+    @Select({
+            "WITH RECURSIVE sub_tree AS (",
+            "   SELECT college_class_id, parent_id, type, college_name",
+            "   FROM t_college_class",
+            "   WHERE college_class_id = #{currentId}",
+            "   UNION ALL",
+            "   SELECT c.college_class_id, c.parent_id, c.type, c.college_name",
+            "   FROM t_college_class c",
+            "   INNER JOIN sub_tree st ON c.parent_id = st.college_class_id",
+            ")",
+            "SELECT * FROM sub_tree",
+            "WHERE type = #{targetType}"
+    })
+    List<CollegeClass> selectSubNodes(@Param("currentId") Long currentId, @Param("targetType") String targetType);
 }
 

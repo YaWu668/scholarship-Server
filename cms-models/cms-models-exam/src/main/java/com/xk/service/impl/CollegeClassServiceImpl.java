@@ -30,6 +30,7 @@ import com.xk.enums.NodeType;
 import com.xk.enums.SysRoleEnum;
 import com.xk.mapper.*;
 import com.xk.pojo.TreeNode;
+import com.xk.pojo.dto.MajorRanDto;
 import com.xk.pojo.dto.NodeCreateRequest;
 import com.xk.pojo.dto.NodeUpdateRequest;
 import com.xk.pojo.vo.MajorRankVo;
@@ -38,6 +39,8 @@ import com.xk.pojo.vo.YearlyNumberVo;
 import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
 import com.xk.utils.MyTreeUtil;
+import com.xk.entity.AnnuPrizeApplyRank;
+import com.xk.service.AnnuPrizeApplyRankService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
@@ -126,6 +129,14 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * 成绩表
      */
     private final ScoresMapper scoresMapper;
+    /**
+     * 年度报名人数表
+     */
+    private final AnnuHeadCountMapper annuHeadCountMapper;
+    /**
+     * 申请表的视图有成就排名
+     */
+    private final AnnuPrizeApplyRankService annuPrizeApplyRankService;
     @Transactional
     @Override
     public int deleteNode(Long nodeId) {
@@ -769,7 +780,9 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     @Override
     public List<TreeNodeUserVO> listUsersByNode(Long nodeId, NodeType nodeType, String userName, String nickName) {
         //todo 权限校验,判断当前id属不属于用户自己,实现方法,获取用户全部节点,进行判断
-
+        if(!this.isNodeBelongsToUser(nodeId)){
+            throw new ServiceException("您不属于该节点,没有权限查看");
+        }
         // 根据节点类型选择不同的关联表逻辑
         if (nodeType == NodeType.COLLEGE) { // C类型节点
             List<TreeNodeUserVO> userVOS = baseMapper.selectInstituteUsers(nodeId, userName, nickName);
@@ -808,6 +821,13 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     @Override
     public boolean isNodeBelongsToUser(Long nodeId) {
+
+        //判断当前用户是不是管理员
+        //1.判断是不是管理员
+        if (hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)){
+            return true;
+        }
+
         //用户id
         Long userId = SecurityUtils.getUserId();
         // 获取学院路径所有节点
@@ -818,6 +838,21 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         // 检查节点是否存在于任一集合中
         return instituteNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId)) ||
                 teacherNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId));
+    }
+
+    @Override
+    public boolean isNodeBelongsToCollegeUser(Long nodeId) {
+        //判断当前用户是不是管理员
+        //1.判断是不是管理员
+        if (hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)){
+            return true;
+        }
+        //用户id
+        Long userId = SecurityUtils.getUserId();
+        // 获取学院路径所有节点
+        List<CollegeClass> instituteNodes = baseMapper.getInstituteLinkNodeByUserId(userId);
+        // 检查节点是否存在于任一集合中
+        return instituteNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId));
     }
 
     public static YearlyNumberVo toYearlyNumberVoForAnnuHeadCount(AnnuHeadCount annuHeadCount) {
@@ -1112,39 +1147,400 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
-    public PageDTO<MajorRankVo> getMajorRanking(Long nodeId, Long yearlyId) {
+    public PageDTO<AnnuPrizeApplyRank> getMajorRanking(MajorRanDto dto) {
         //校验参数,并且校验当节点是否属于当前用户
-        checkNodeIdAndYearlyId(nodeId, yearlyId);
+        CollegeClass node = checkNodeIdAndYearlyId(dto.getNodeId(), dto.getYearlyId());
         //1.查询申请表
-        List<AnnuPrizeApply> list = getApplyRanking(nodeId, yearlyId);
+        PageDTO<AnnuPrizeApplyRank> dtoResult =  getApplyRanking(dto, node);
+        List<AnnuPrizeApplyRank> list = dtoResult.getList();
         //2.根据申请表查询成绩表 key:申请表id value:成绩表List集合
         Map<Long,List<Scores>> scoreMap= getScoreRanking(list);
         //3.根据用户id查询用户表
         Map<Long, SysUser> userMap = getUserRanking(list);
         //3.数据封装
-        List<MajorRankVo> voList = list.stream()
+        wrapAnnuPrizeApplyRank(list, scoreMap, userMap);
+//        dtoResult.setList(voList);
+        return dtoResult;
+    }
+
+    /**
+     * 数据封装
+     * @param list 申请表(视图表)
+     * @param scoreMap 成绩表
+     * @param userMap 用户表
+     */
+    private void wrapAnnuPrizeApplyRank(List<AnnuPrizeApplyRank> list, Map<Long, List<Scores>> scoreMap, Map<Long, SysUser> userMap) {
+        List<AnnuPrizeApplyRank> voList = list.stream()
                 .map(e -> {
                     //1.基本信息
-                    MajorRankVo vo = toMajorRankVoForAnnuPrizeApply(e);
+//                    MajorRankVo vo = toMajorRankVoForAnnuPrizeApply(e);
                     //2.成绩信息
                     List<ScoresVo> scoresVoList = toScoresList(scoreMap.get(e.getAnnuPrizeApplyId()));
-                    vo.setScoresList(scoresVoList);
+                    e.setScoresList(scoresVoList);
                     //3.账号和项目
-                    vo.setUserName(userMap.get(e.getStudnetUserId()).getUserName())
-                            .setNickName(userMap.get(e.getStudnetUserId()).getNickName());
-                    return vo;
+                    //todo 没有数据先注释
+//                    e.setUserName(userMap.get(e.getStudnetUserId()).getUserName())
+//                            .setNickName(userMap.get(e.getStudnetUserId()).getNickName());
+                    return e;
                 }).collect(Collectors.toList());
+        //4.把排序转为奖项排名
+        Map<Long, Map<Long, List<AnnuPrizeApplyRank>>> groupedResult = voList.stream()
+                .collect(
+                        Collectors.groupingBy(
+                                AnnuPrizeApplyRank::getMajorId,           // 第一级分组：按 majorId
+                                Collectors.groupingBy(             // 第二级分组：按 annuPrizeId
+                                        AnnuPrizeApplyRank::getAnnuPrizeId
+                                )
+                        )
+                );
+        //4.1遍历分组好的,进行封装
+        groupedResult.forEach((majorId, innerMap) -> {
+            innerMap.forEach((annuPrizeId, MajorRankVoList) -> {
+                // 调用你的方法，传入 List<MajorRankVo>
+                    Map<String, String> map = annuHeadCountMapper.selectPrizeCounts(MajorRankVoList.get(0).getMajorId(), MajorRankVoList.get(0).getAnnuPrizeId());
+               //4.2封装获取等级
+                assignAwardLevels(MajorRankVoList,map);
 
-        return null;
+            });
+        });
     }
+
+    /**
+     * 根据学分绩点排名动态分配获奖等级<br><br>
+     *
+     * @param list 待处理的学生列表（可能包含null的creditRank）
+     * @param awardQuotas 奖项名额配置映射表，包含四个奖项的字符串形式名额数量<br><br>
+     *
+     * 实现逻辑：<br>
+     * 1. 数据校验阶段<br>
+     *    - 检查creditRank重复值，存在重复立即抛出异常<br>
+     *    - 过滤无效数据（creditRank为null的记录不参与评奖）<br><br>
+     *
+     * 2. 数据准备阶段<br>
+     *    - 将有效creditRank按升序排序（数值越小排名越前）<br>
+     *    - 解析四个奖项的名额配置（特等/一等/二等/三等奖）<br>
+     *
+     * 3. 核心分配算法<br>
+     *    - 动态计算各奖项实际区间（特等奖：1~grand，一等奖：grand+1~grand+first，依此类推）<br>
+     *    - 逐个处理排序后的学生记录：<br>
+     *      a. 根据当前creditRank判断所处奖项区间<br>
+     *      b. 优先匹配剩余名额的高等级奖项<br>
+     *      c. 标记获奖等级并扣除对应名额<br>
+     *      d. 超出所有奖项区间的标记为"无"<br><br>
+     *
+     * 4. 后续处理<br>
+     *    - 保持原始列表顺序（仅修改awardLevel属性）<br>
+     *    - 处理creditRank为null的记录（保持awardLevel为null）<br><br>
+     *
+     * 特殊处理说明：<br>
+     * - 支持creditRank不连续情况（如存在数值间隔或最小值大于1）<br>
+     * - 严格按creditRank数值大小分配（不考虑实际人数缺口）<br>
+     * - 当creditRank超过所有奖项区间时标记为"无"<br>
+     * - 原始列表顺序不影响最终结果（内部使用排序副本处理）<br>
+     *
+     * @throws IllegalArgumentException 当检测到重复creditRank时抛出
+     * @throws NumberFormatException 当奖项名额配置包含非数字内容时抛出
+     */
+    public void assignAwardLevels(List<AnnuPrizeApplyRank> list, Map<String, String> awardQuotas) {
+        // ====== 第一阶段：数据校验 ======
+        // 使用HashSet检测重复的creditRank
+        Set<Long> rankSet = new HashSet<>();
+        for (AnnuPrizeApplyRank vo : list) {
+            Long rank = vo.getCreditRank();
+            if (rank != null && !rankSet.add(rank)) {
+                throw new ServiceException("存在重复的creditRank: " + rank);
+            }
+        }
+
+        // ====== 第二阶段：数据预处理 ======
+        // 过滤无效数据并按creditRank升序排序
+        List<AnnuPrizeApplyRank> temp = new ArrayList<>(list);
+        List<AnnuPrizeApplyRank> sortedList = list.stream()
+                .filter(vo -> {
+                    if(vo.getCreditRank() != null){
+                        return true;
+                    }else {
+                        vo.setAwardLevel("无获奖");
+                        return false;
+                    }
+                })
+                .sorted(Comparator.comparingLong(AnnuPrizeApplyRank::getCreditRank))
+                .collect(Collectors.toList());
+
+        // 解析奖项名额配置（字符串转整型）
+        int grand = Integer.parseInt(awardQuotas.getOrDefault("grand_prize", "0"));
+        int first = Integer.parseInt(awardQuotas.getOrDefault("first_prize", "0"));
+        int second = Integer.parseInt(awardQuotas.getOrDefault("second_prize", "0"));
+        int third = Integer.parseInt(awardQuotas.getOrDefault("third_prize", "0"));
+
+        // ====== 第三阶段：动态分配算法 ======
+        // 初始化奖项配置数组（索引0:特等奖，1:一等奖...）
+        int[] ranges = {grand, first, second, third};
+        String[] awards = {"特等奖", "一等奖", "二等奖", "三等奖"};
+        int[] remaining = Arrays.copyOf(ranges, ranges.length); // 剩余名额跟踪数组
+
+        for (AnnuPrizeApplyRank vo : sortedList) {
+            long rank = vo.getCreditRank();
+                    boolean isAssigned = false;
+            int currentThreshold = 0; // 当前奖项区间的起始阈值
+
+            // 遍历四个奖项进行匹配
+            for (int i = 0; i < ranges.length; i++) {
+                currentThreshold += ranges[i]; // 计算当前奖项的最大rank阈值
+                // 判断是否在区间内且有名额
+                if (rank <= currentThreshold && remaining[i] > 0) {
+                    vo.setAwardLevel(awards[i]);
+                    remaining[i]--;    // 扣除已用名额
+                    isAssigned = true; // 标记已分配
+                    break;
+                }
+            }
+
+            // 未匹配任何奖项区间的情况
+            if (!isAssigned) {
+                vo.setAwardLevel("无");
+            }
+        }
+
+        // ====== 第四阶段：处理特殊记录 ======
+        // creditRank为null的记录保持awardLevel为null
+//        list.stream()
+//                .filter(vo -> vo.getCreditRank() == null)
+//                .forEach(vo -> vo.setAwardLevel(null));
+    }
+
+
+//
+//    public void assignAwardLevels(List<MajorRankVo> list, Map<String, String> awardQuotas) {
+//    /* 处理逻辑说明：
+//       1. creditRank处理规则：
+//          - null值不参与评奖，保持awardLevel=null
+//          - 非null值必须唯一，否则抛出异常
+//          - 数值越小排名越前（即使存在间隔，如[5,6,8]对应实际排名1,2,3）
+//          - 实际排名按自然数顺序从1开始递增，不关注原始creditRank数值间隔
+//
+//       2. 奖项分配规则：
+//          - 按特等->一等->二等->三等奖顺序分配
+//          - 每个奖项独立分配，用完即止
+//          - 未分配到奖项的设置为"无"
+//
+//       3. 特殊处理：
+//          - 当creditRank存在间隔时，按实际排名顺序分配
+//          - 当名额不足时自动截断后续奖项
+//          - 所有数值转换使用安全转换逻辑
+//    */
+//
+//        // 1. 校验creditRank唯一性
+//        Set<Long> rankSet = new HashSet<>();
+//        for (MajorRankVo vo : list) {
+//            Long rank = vo.getCreditRank();
+//            if (rank != null) {
+//                if (rankSet.contains(rank)) {
+//                    throw new IllegalArgumentException("重复的creditRank值: " + rank);
+//                }
+//                rankSet.add(rank);
+//            }
+//        }
+//
+//        // 2. 分离有效数据并排序（按creditRank自然顺序）
+//        List<MajorRankVo> validList = list.stream()
+//                .filter(vo -> vo.getCreditRank() != null)
+//                .sorted(Comparator.comparingLong(MajorRankVo::getCreditRank))
+//                .collect(Collectors.toList());
+//
+//        // 3. 解析奖项配额（带容错处理）
+//        int grand = safeParse(awardQuotas.get("grand_prize"));
+//        int first = safeParse(awardQuotas.get("first_prize"));
+//        int second = safeParse(awardQuotas.get("second_prize"));
+//        int third = safeParse(awardQuotas.get("third_prize"));
+//
+//        // 4. 按实际排名分配奖项（与creditRank数值无关）
+//        int currentIndex = 0;
+//        // 特等奖分配（实际排名1~grand）
+//        currentIndex = distributeAward(validList, currentIndex, grand, "特等奖");
+//        // 一等奖分配（实际排名grand+1 ~ grand+first）
+//        currentIndex = distributeAward(validList, currentIndex, first, "一等奖");
+//        // 二等奖分配（实际排名grand+first+1 ~ ...）
+//        currentIndex = distributeAward(validList, currentIndex, second, "二等奖");
+//        // 三等奖分配
+//        currentIndex = distributeAward(validList, currentIndex, third, "三等奖");
+//
+//        // 5. 处理未获奖情况
+//        for (int i = currentIndex; i < validList.size(); i++) {
+//            validList.get(i).setAwardLevel("无");
+//        }
+//
+//        // 6. 处理原始列表中creditRank为null的记录
+//        list.stream()
+//                .filter(vo -> vo.getCreditRank() == null)
+//                .forEach(vo -> vo.setAwardLevel(null));
+//    }
+//
+//    // 安全数值转换（处理非数字、null等异常情况）
+//    private int safeParse(String value) {
+//        try {
+//            return Integer.parseInt(value != null ? value : "0");
+//        } catch (NumberFormatException e) {
+//            return 0;
+//        }
+//    }
+//
+//    // 奖项分配核心逻辑（带注释说明）
+//    private int distributeAward(List<MajorRankVo> list, int start, int quota, String award) {
+//    /*
+//    参数说明：
+//    - list: 已排序的有效数据列表（creditRank非null）
+//    - start: 当前分配起始索引（对应实际排名start+1）
+//    - quota: 本奖项名额数
+//    - award: 奖项名称
+//
+//    处理规则：
+//    1. 实际排名从1开始，索引0对应实际排名1
+//    2. 分配名额不超过剩余可用数量
+//    3. 返回下一个奖项的起始索引
+//    */
+//
+//        int end = Math.min(start + quota, list.size());
+//        for (int i = start; i < end; i++) {
+//            list.get(i).setAwardLevel(award);
+//        }
+//        return end;
+//    }
+//
+
+
+/*    *//**
+     * 为专业排名列表分配获奖等级<br><br>
+     *
+     * @param list 待处理的专业排名列表（原始顺序为乱序）
+     * @param awardQuotas 包含四个奖项名额的Map，key需对应数据库字段：<br>
+     *                    grand_prize（特等奖）、first_prize（一等奖）、<br>
+     *                    second_prize（二等奖）、third_prize（三等奖）<br><br><br>
+     *
+     * 执行流程：<br>
+     * 1. 校验creditRank唯一性<br>
+     * 2. 过滤并排序有效数据<br>
+     * 3. 按优先级分配奖项名额<br>
+     * 4. 处理未获奖和无效数据<br><br>
+     *
+     * 逻辑规则：<br>
+     * - creditRank为null的记录不会占用名额，最终awardLevel保持null<br>
+     * - 相同creditRank会抛出IllegalArgumentException<br>
+     * - 奖项分配顺序：特等->一等->二等->三等奖<br>
+     * - 名额用尽后显示"无"<br>
+     *//*
+    public void assignAwardLevels(List<MajorRankVo> list, Map<String, String> awardQuotas) {
+        // ==== 1. 数据校验阶段 ====
+        // 使用HashSet检测重复的creditRank
+        Set<Long> creditRanks = new HashSet<>();
+        for (MajorRankVo vo : list) {
+            Long rank = vo.getCreditRank();
+            if (rank != null) {
+                // 发现重复立即抛出业务异常
+                if (creditRanks.contains(rank)) {
+                    throw new IllegalArgumentException("成绩排名重复异常，冲突值：" + rank);
+                }
+                creditRanks.add(rank);
+            }
+        }
+
+        // ==== 2. 数据预处理阶段 ====
+        // 过滤无效数据并排序（creditRank升序排列）
+        List<MajorRankVo> sortedList = list.stream()
+                .filter(vo -> vo.getCreditRank() != null)  // 排除不参与评奖的记录
+                .sorted(Comparator.comparingLong(MajorRankVo::getCreditRank))  // 按排名升序排列
+                .collect(Collectors.toList());
+
+        // ==== 3. 名额分配阶段 ====
+        // 解析各奖项名额配置（注意处理无效数值，此处默认转为0）
+        int[] quotas = {
+                Integer.parseInt(awardQuotas.getOrDefault("grand_prize", "0")),  // 特等奖名额
+                Integer.parseInt(awardQuotas.getOrDefault("first_prize", "0")),  // 一等奖名额
+                Integer.parseInt(awardQuotas.getOrDefault("second_prize", "0")), // 二等奖名额
+                Integer.parseInt(awardQuotas.getOrDefault("third_prize", "0"))   // 三等奖名额
+        };
+
+        String[] awards = {"特等奖", "一等奖", "二等奖", "三等奖"}; // 奖项名称数组
+        int currentIndex = 0; // 当前分配位置指针
+
+        // 按奖项优先级循环分配名额
+        for (int i = 0; i < awards.length; i++) {
+            final int endIndex = Math.min(currentIndex + quotas[i], sortedList.size());
+            // 分配当前奖项区间内的记录
+            for (int j = currentIndex; j < endIndex; j++) {
+                sortedList.get(j).setAwardLevel(awards[i]);
+            }
+            currentIndex = endIndex; // 移动指针到下一个起始位置
+        }
+
+        // ==== 4. 处理未获奖情况 ====
+        // 分配剩余未处理的记录为"无"
+        while (currentIndex < sortedList.size()) {
+            sortedList.get(currentIndex++).setAwardLevel("无");
+        }
+
+        // ==== 5. 处理特殊数据 ====
+        // 设置creditRank为null的记录状态
+        list.stream()
+                .filter(vo -> vo.getCreditRank() == null)
+                .forEach(vo -> vo.setAwardLevel(null)); // 保持null状态
+    }*/
+
+
+//    private int assignAward(List<MajorRankVo> list, int startIndex, int quota, String award) {
+//        int end = Math.min(startIndex + quota, list.size());
+//        for (int i = startIndex; i < end; i++) {
+//            list.get(i).setAwardLevel(award);
+//        }
+//        return end;
+//    }
+
+    /**
+     * 根据当前节点ID和目标节点类型，查找当前节点下的子节点
+     *
+     * @param currentId 当前节点ID，用于查找当前节点
+     * @param targetType 目标节点类型，表示要查找的子节点的类型
+     * @return 返回符合目标节点类型的子节点列表
+     * @throws ServiceException 如果当前节点不存在或目标节点类型不合法，则抛出服务异常
+     */
+    @Override
+    public List<CollegeClass> findChildren(Long currentId, NodeType targetType) {
+        // 获取当前节点信息
+        CollegeClass currentNode = getById(currentId);
+        if (currentNode == null) {
+            throw new ServiceException("当前节点不存在");
+        }
+
+        // 根据当前节点的type获取枚举类型
+        NodeType currentNodeType = NodeType.fromCode(currentNode.getType());
+
+        // 校验只能查询下级子节点：目标节点层级必须大于当前节点层级
+        if (targetType.getLevel() <= currentNodeType.getLevel()) {
+            throw new ServiceException("只能查询下级子节点，不能查询当前节点及父节点");
+        }
+
+        // 调用递归查询SQL，注意SQL会包含当前节点（如果符合目标类型），这里做过滤
+        List<CollegeClass> list = baseMapper.selectSubNodes(currentId, String.valueOf(targetType.getCode()));
+
+        // 过滤掉当前节点（以防当前节点类型与目标类型相同时被返回）
+        return list.stream()
+                .filter(node -> !node.getCollegeClassId().equals(currentId))
+                .collect(Collectors.toList());
+    }
+
+
+
 
     /**
      * 根据用户id查询用户表
      * @param list
      * @return map key:用户id value:用户信息
      */
-    private Map<Long, SysUser> getUserRanking(List<AnnuPrizeApply> list) {
+    private Map<Long, SysUser> getUserRanking(List<AnnuPrizeApplyRank> list) {
         List<Long> ids = list.stream().map(e -> e.getStudnetUserId()).collect(Collectors.toList());
+        if (CollUtil.isEmpty(ids)) {
+            return new HashMap<>();
+        }
         return sysUserService.lambdaQuery().in(SysUser::getUserId, ids).list().stream()
                 .collect(Collectors.toMap(SysUser::getUserId, e -> e));
 
@@ -1196,7 +1592,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * @param bean
      * @return
      */
-    public static MajorRankVo toMajorRankVoForAnnuPrizeApply(AnnuPrizeApply bean) {
+    public static MajorRankVo toMajorRankVoForAnnuPrizeApply(AnnuPrizeApplyRank bean) {
         if (bean == null) {
             return null;
         }
@@ -1219,6 +1615,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         majorRankVo.setCreditCredits(bean.getCreditCredits());
         majorRankVo.setTotalPoints(bean.getTotalPoints());
         majorRankVo.setAverageEnglishScore(bean.getAverageEnglishScore());
+        majorRankVo.setCreditRank(bean.getCreditRank());
         majorRankVo.setRemark(bean.getRemark());
         majorRankVo.setCreateBy(bean.getCreateBy())
                 .setCreateTime(bean.getCreateTime())
@@ -1232,9 +1629,12 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * @param list
      * @return Map<Long,List<Scores>> key:奖学金申请表id value:成绩表List集合
      */
-    private Map<Long,List<Scores>> getScoreRanking(List<AnnuPrizeApply> list) {
+    private Map<Long,List<Scores>> getScoreRanking(List<AnnuPrizeApplyRank> list) {
         //1.转申请表id
         List<Long> ids = list.stream().map(e -> e.getAnnuPrizeId()).collect(Collectors.toList());
+        if (CollUtil.isEmpty(ids)) {
+            return null;
+        }
         //2.根据申请表id查询成绩表
         List<Scores> scoresList = scoresMapper.selectList(
                 new LambdaQueryWrapper<Scores>()
@@ -1246,36 +1646,151 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     /**
      * 根据年度id和节点id获取奖学申请表
-     * @param nodeId
-     * @param yearlyId
+     * @param dto 查询条件
+     * @param node 节点实体类 (节点类型范可能是 学院[C],年级[Y],专业[M]),前面校验限制死,只有这3种类型
      * @return List<AnnuPrizeApply>
      */
-    private List<AnnuPrizeApply> getApplyRanking(Long nodeId, Long yearlyId) {
-        List<AnnuPrizeApply> applyList = annuPrizeApplyMapper.selectList(
-                new LambdaQueryWrapper<AnnuPrizeApply>()
-                        .eq(AnnuPrizeApply::getMajorId, nodeId)//从专业节点查看搜索列表
-                        .eq(AnnuPrizeApply::getAnnuPrizeId, yearlyId)
-        );
-        return applyList;
+    private PageDTO<AnnuPrizeApplyRank> getApplyRanking( MajorRanDto dto ,CollegeClass node ) {
+        //查询节点申请表集合
+        List<Long> nodeIdList = new ArrayList<>();
+        if(NodeType.fromCode(node.getType()) == NodeType.MAJOR){
+            nodeIdList.add(node.getCollegeClassId());
+        }else { //获取当前节点的子节点(专业集合)
+            List<CollegeClass> children = this.findChildren(node.getCollegeClassId(), NodeType.MAJOR);
+            CollUtil.addAll(nodeIdList, children.stream().map(e -> e.getCollegeClassId()).collect(Collectors.toList()));
+        }
+        //获取合格分数线
+        Map<String, String> qualifiedScores = getScoreLine();
+        //构建条件
+        LambdaQueryWrapper<AnnuPrizeApplyRank> queryWrapper = new LambdaQueryWrapper<>();
+//
+//        List<AnnuPrizeApply> applyList = annuPrizeApplyMapper.selectList(
+//                new LambdaQueryWrapper<AnnuPrizeApply>()
+//                        .eq(AnnuPrizeApply::getMajorId, nodeId)//从专业节点查看搜索列表
+//                        .eq(AnnuPrizeApply::getAnnuPrizeId, yearlyId)
+//        );
+        //必传参数 节点id集合 和 评奖年度id
+        queryWrapper.in(AnnuPrizeApplyRank::getMajorId, nodeIdList)
+                .eq(AnnuPrizeApplyRank::getAnnuPrizeId, dto.getYearlyId());
+        //构造可以选参数和排序
+        optionalParameters(dto, qualifiedScores, queryWrapper);
+        // 分页查询
+        Page<AnnuPrizeApplyRank> page = dto.toMpPage();
+        annuPrizeApplyRankService.page(page, queryWrapper);
+        return PageDTO.of(page,AnnuPrizeApplyRank.class);
     }
+
+    /**
+     * 构造可选参数和排序
+     * @param dto 查询条件
+     * @param qualifiedScores 获取合格分数线
+     * @param queryWrapper 条件构造器
+     */
+    private static void optionalParameters(MajorRanDto dto, Map<String, String> qualifiedScores, LambdaQueryWrapper<AnnuPrizeApplyRank> queryWrapper) {
+        // 英语四级合格
+        if (dto.getEnglishQualified() != null) {
+            String score = qualifiedScores.get("english_level_four");
+            String condition = dto.getEnglishQualified() ?
+                    "CAST(english_level_four AS SIGNED) >= {0}" :
+                    "CAST(english_level_four AS SIGNED) < {0}";
+            queryWrapper.apply(condition, score);
+        }
+
+        // 平均英语成绩合格
+        if (dto.getEnglishAverageQualified() != null) {
+            String score = qualifiedScores.get("average_english_score");
+            String condition = dto.getEnglishAverageQualified() ?
+                    "CAST(average_english_score AS SIGNED) >= {0}" :
+                    "CAST(average_english_score AS SIGNED) < {0}";
+            queryWrapper.apply(condition, score);
+        }
+
+        // 德育分合格
+        if (dto.getMoralQualified() != null) {
+            String score = qualifiedScores.get("moral_education_points");
+            String condition = dto.getMoralQualified() ?
+                    "CAST(moral_education_points AS SIGNED) >= {0}" :
+                    "CAST(moral_education_points AS SIGNED) < {0}";
+            queryWrapper.apply(condition, score);
+        }
+
+        // 是否挂科
+        if (dto.getFail() != null) {
+            queryWrapper.eq(AnnuPrizeApplyRank::getIsFail, dto.getFail() ? "Y" : "N");
+        }
+
+        // 是否违纪
+        if (dto.getIsDisciplinary() != null) {
+            queryWrapper.eq(AnnuPrizeApplyRank::getIsDisciplinary, dto.getIsDisciplinary() ? "Y" : "N");
+        }
+
+        // 学生手册分数合格
+        if (dto.getTotalPoints() != null) {
+            String score = qualifiedScores.get("total_points");
+            String condition = dto.getTotalPoints() ?
+                    "CAST(total_points AS SIGNED) >= {0}" :
+                    "CAST(total_points AS SIGNED) < {0}";
+            queryWrapper.apply(condition, score);
+        }
+
+        // 体测成绩合格
+        if (dto.getPhysicalMeasurements() != null) {
+            String score = qualifiedScores.get("physical_test_scores");
+            String condition = dto.getPhysicalMeasurements() ?
+                    "CAST(physical_test_scores AS SIGNED) >= {0}" :
+                    "CAST(physical_test_scores AS SIGNED) < {0}";
+            queryWrapper.apply(condition, score);
+        }
+
+        // 状态筛选
+        if (StringUtils.isNotBlank(dto.getStatus())) {
+            queryWrapper.eq(AnnuPrizeApplyRank::getStatus, dto.getStatus());
+        }
+        //排序,需求要求,不安装创建时间排序
+        queryWrapper
+                // 1. 按 major_id 升序
+                .last("ORDER BY major_id ASC, annu_prize_id ASC, (credit_rank IS NULL) ASC, credit_rank ASC");
+
+    }
+
+    /**
+     * 获取对应成绩合格线
+     * @return
+     */
+    public Map<String,String> getScoreLine(){
+        //todo 从数据库获取
+        // 从配置获取合格分数线，示例中用静态Map代替
+        Map<String, String> qualifiedScores = new HashMap<>();
+        qualifiedScores.put("english_level_four", "355");       // 英语四级合格线
+        qualifiedScores.put("average_english_score", "70");     // 平均英语合格线
+        qualifiedScores.put("moral_education_points", "85");    // 德育分合格线
+        qualifiedScores.put("physical_test_scores", "60");      // 体测合格线
+        qualifiedScores.put("total_points", "90");              // 学生手册合格线
+        return qualifiedScores;
+    }
+
 
     /**
      * 校验年度和节点
      * @param nodeId 节点id
      * @param yearlyId 年度id
+     * @return 查询节点
      */
-    private void checkNodeIdAndYearlyId(Long nodeId, Long yearlyId) {
+    private CollegeClass checkNodeIdAndYearlyId(Long nodeId, Long yearlyId) {
         //节点类型校验
-        CollegeClass aClass = this.getById(nodeId);
-        if (aClass == null) {
+        CollegeClass node = this.getById(nodeId);
+        if (node == null) {
             throw new ServiceException("节点不存在");
         }
-        if (NodeType.fromCode(aClass.getType()) != NodeType.MAJOR){
-            throw new ServiceException("查询节点类型错误,查看申请列表只能专业节点可以进行查看");
+        NodeType type = NodeType.fromCode(node.getType());
+        if (type == NodeType.CLASS ){
+            throw new ServiceException("查询节点类型错误,当前节点类型无法查询");
         }
 
-        if(!this.isNodeBelongsToUser(nodeId)){
-            throw new ServiceException("查询节点不属于当前用户,无法查看");
+        if (type != NodeType.MAJOR && !isNodeBelongsToCollegeUser(nodeId) ){ //不是专业节点,就使用专门学院人员的判断
+            throw new ServiceException("你没有当前节点权限,无法查看");
+        }else if(!this.isNodeBelongsToUser(nodeId)){ //专业节点,通用节点权限判断就可以实现
+            throw new ServiceException("你没有当前节点权限,无法查看");
         }
 
         AnnuPrize annuPrize = annuPrizeService.getById(yearlyId);
@@ -1283,6 +1798,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             throw new ServiceException("年份不存在");
         }
 
+        return node;
     }
 
     /**
@@ -1719,7 +2235,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * @param sysRoleEnums 角色枚举
      * @return true(有)/false(无)
      */
-    private boolean hasRole(SysRoleEnum... sysRoleEnums) {
+    @Override
+    public boolean hasRole(SysRoleEnum... sysRoleEnums) {
         LambdaQueryWrapper<SysUserRole> userRoleWrapper = new LambdaQueryWrapper<>();
         userRoleWrapper.eq(SysUserRole::getUserId, SecurityUtils.getUserId());
         List<SysUserRole> sysUserRoles = sysUserRoleService.list(userRoleWrapper);
