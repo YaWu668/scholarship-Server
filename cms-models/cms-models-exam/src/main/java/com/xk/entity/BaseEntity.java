@@ -40,7 +40,7 @@ public class BaseEntity {
      * 更新时间
      */
 
-    @JsonIgnore
+
     @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date updateTime;

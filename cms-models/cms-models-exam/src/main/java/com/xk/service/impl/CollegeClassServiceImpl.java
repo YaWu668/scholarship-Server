@@ -779,10 +779,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
 
     @Override
     public List<TreeNodeUserVO> listUsersByNode(Long nodeId, NodeType nodeType, String userName, String nickName) {
-        //todo 权限校验,判断当前id属不属于用户自己,实现方法,获取用户全部节点,进行判断
-        if(!this.isNodeBelongsToUser(nodeId)){
-            throw new ServiceException("您不属于该节点,没有权限查看");
-        }
+
         // 根据节点类型选择不同的关联表逻辑
         if (nodeType == NodeType.COLLEGE) { // C类型节点
             List<TreeNodeUserVO> userVOS = baseMapper.selectInstituteUsers(nodeId, userName, nickName);
@@ -1528,7 +1525,20 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
                 .collect(Collectors.toList());
     }
 
-
+    @Override
+    public void checkListUsersByNode(Long nodeId, NodeType nodeType, String userName, String nickName) {
+        // 参数校验
+        if (NodeType.COLLEGE != nodeType && NodeType.CLASS != nodeType) {
+            throw new ServiceException("节点类型参数错误,节点类型只能是 C或者G");
+        }
+        if (nodeId == null || nodeId <= 0) {
+            throw new ServiceException("节点id参数错误");
+        }
+        //todo 权限校验,判断当前id属不属于用户自己,实现方法,获取用户全部节点,进行判断
+        if(!this.isNodeBelongsToUser(nodeId)){
+            throw new ServiceException("您不属于该节点,没有权限查看");
+        }
+    }
 
 
     /**

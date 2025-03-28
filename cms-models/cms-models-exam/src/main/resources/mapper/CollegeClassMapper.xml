@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xk.mapper.CollegeClassMapper">
+
+    <select id="selectTeacherAndStudents" resultType="com.xk.domain.vo.TreeNodeUserVO">
+        SELECT * FROM (
+        <!-- 学生部分 -->
+        SELECT
+        u.user_id,
+        MAX(u.user_name) AS user_name,
+        MAX(u.nick_name) AS nick_name,
+        MAX(u.status) AS status,
+        MAX(cc.college_name) AS college_or_class_name,
+        'student' AS user_type,
+        GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.role_sort SEPARATOR ', ') AS roles
+        FROM sys_user u
+        JOIN t_student_class sc ON u.user_id = sc.user_id
+        JOIN t_college_class cc ON sc.college_class_id = cc.college_class_id
+        JOIN sys_user_role ur ON u.user_id = ur.user_id
+        JOIN sys_role r ON ur.role_id = r.role_id AND r.status = '0' AND r.del_flag = '0'
+        WHERE
+        cc.college_class_id = #{nodeId}
+        AND cc.type = 'G'
+        AND u.status = '0'
+        <if test="userName != null and userName != ''">
+            AND u.user_name LIKE CONCAT('%', #{userName}, '%')
+        </if>
+        <if test="nickName != null and nickName != ''">
+            AND u.nick_name LIKE CONCAT('%', #{nickName}, '%')
+        </if>
+        GROUP BY u.user_id
+
+        UNION ALL
+
+        <!-- 教师部分 -->
+        SELECT
+        u.user_id,
+        MAX(u.user_name) AS user_name,
+        MAX(u.nick_name) AS nick_name,
+        MAX(u.status) AS status,
+        MAX(cc.college_name) AS college_or_class_name,
+        'teacher' AS user_type,
+        GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.role_sort SEPARATOR ', ') AS roles
+        FROM sys_user u
+        JOIN t_teacher_class tc ON u.user_id = tc.user_id
+        JOIN t_college_class cc ON tc.college_class_id = cc.college_class_id
+        JOIN sys_user_role ur ON u.user_id = ur.user_id
+        JOIN sys_role r ON ur.role_id = r.role_id AND r.status = '0' AND r.del_flag = '0'
+        WHERE
+        cc.college_class_id = #{nodeId}
+        AND cc.type = 'G'
+        AND u.status = '0'
+        <if test="userName != null and userName != ''">
+            AND u.user_name LIKE CONCAT('%', #{userName}, '%')
+        </if>
+        <if test="nickName != null and nickName != ''">
+            AND u.nick_name LIKE CONCAT('%', #{nickName}, '%')
+        </if>
+        GROUP BY u.user_id
+        ) AS combined
+        ORDER BY roles DESC, user_type
+    </select>
+
+    <select id="selectInstituteUsers" resultType="com.xk.domain.vo.TreeNodeUserVO">
+        SELECT
+        u.user_id,
+        MAX(u.user_name) AS user_name,
+        MAX(u.nick_name) AS nick_name,
+        MAX(u.status) AS status,
+        MAX(cc.college_name) AS college_or_class_name,
+        'institute' AS user_type,
+        GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.role_sort SEPARATOR ', ') AS roles
+        FROM sys_user u
+        JOIN t_institute_class ic ON u.user_id = ic.user_id
+        JOIN t_college_class cc ON ic.college_class_id = cc.college_class_id
+        JOIN sys_user_role ur ON u.user_id = ur.user_id
+        JOIN sys_role r ON ur.role_id = r.role_id AND r.status = '0' AND r.del_flag = '0'
+        WHERE
+        cc.college_class_id = #{nodeId}  <!-- 关键过滤条件 -->
+        AND cc.type = 'C'
+        AND u.status = '0'
+        <if test="userName != null and userName != ''">
+            AND u.user_name LIKE CONCAT('%', #{userName}, '%')
+        </if>
+        <if test="nickName != null and nickName != ''">
+            AND u.nick_name LIKE CONCAT('%', #{nickName}, '%')
+        </if>
+        GROUP BY u.user_id
+        ORDER BY roles ASC
+    </select>
+</mapper>

@@ -81,17 +81,14 @@ public class SchoolController extends BaseController {
             @RequestParam(required = false) String userName,
             @RequestParam(required = false) String nickName
     ) {
-        // 参数校验
-        if (!"C".equals(nodeType) && !"G".equals(nodeType)) {
-            throw new ServiceException("节点类型参数错误");
-        }
-        if (nodeId == null || nodeId <= 0) {
-            throw new ServiceException("节点id参数错误");
-        }
+        //权限校验
+        collegeClassService.checkListUsersByNode(nodeId,
+                NodeType.fromCode(nodeType)
+                , userName, nickName);
         this.startPage();
         List<TreeNodeUserVO> list = collegeClassService
                 .listUsersByNode(nodeId,
-                        "C".equals(nodeType)? NodeType.COLLEGE : NodeType.GRADE
+                        NodeType.fromCode(nodeType)
                         , userName, nickName);
         return this.getDataTable(list);
     }
@@ -168,5 +165,8 @@ public class SchoolController extends BaseController {
     public Response<PageDTO<AnnuPrizeApplyRank>> getMajorRanking(MajorRanDto dto){
         return Response.success(collegeClassService.getMajorRanking(dto));
     }
+
+
+
 
 }

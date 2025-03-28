@@ -6,6 +6,7 @@ import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.CollegeClass;
 import com.xk.pojo.CreateStudentsApllyInfo;
 import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -122,7 +123,6 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "    <if test='nickName != null and nickName != \"\"'> AND u.nick_name LIKE CONCAT('%', #{nickName}, '%') </if> " +
             "  GROUP BY u.user_id " +  //-- 只需按 user_id 分组
     "  UNION ALL " +
-
             // 教师查询（同理改造）
             "  SELECT " +
             "    u.user_id, " +
@@ -142,7 +142,6 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "    <if test='nickName != null and nickName != \"\"'> AND u.nick_name LIKE CONCAT('%', #{nickName}, '%') </if> " +
             "  GROUP BY u.user_id " +
             "  UNION ALL " +
-
             // 学院人员查询（同理改造）
             "  SELECT " +
             "    u.user_id, " +
@@ -169,7 +168,7 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             @Param("nickName") String nickName
     );
 
-    @Select(    "<script>" +
+    /*@Select(    "<script>" +
                 "    SELECT \n" +
             "        u.user_id,\n" +
             "        MAX(u.user_name) AS user_name,\n" +
@@ -191,9 +190,10 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "        <if test='nickName != null and nickName != \"\"'> AND u.nick_name LIKE CONCAT('%', #{nickName}, '%') </if>\n" +
             "    GROUP BY u.user_id\n" +
             "    ORDER BY roles ASC "+ //-- 按角色排序
-                "</script>")
+                "</script>")*/
     List<TreeNodeUserVO> selectInstituteUsers(@Param("nodeId")Long nodeId,@Param("userName") String userName,@Param("nickName") String nickName);
-    @Select("<script>"+
+
+ /*   @Select("<script>"+
             " SELECT * FROM (\n" +
             // -- 学生部分
             "        SELECT \n" +
@@ -234,7 +234,7 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "        JOIN sys_user_role ur ON u.user_id = ur.user_id\n" +
             "        JOIN sys_role r ON ur.role_id = r.role_id AND r.status = '0' AND r.del_flag = '0'\n" +
             "        WHERE \n" +
-            "            cc.college_class_id = #{nodeId}  -- 关键过滤条件\n" +
+            "            cc.college_class_id = #{nodeId}  " +
             "            AND cc.type = 'G'\n" +
             "            AND u.status = '0'\n" +
             "            <if test='userName != null and userName != \"\"'> AND u.user_name LIKE CONCAT('%', #{userName}, '%') </if>\n" +
@@ -242,7 +242,7 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "        GROUP BY u.user_id\n" +
             "    ) AS combined\n" +
             "    ORDER BY roles DESC, user_type "+ // -- 先按角色排序，再按用户类型排序
-            "</script>")
+            "</script>")*/
     List<TreeNodeUserVO> selectTeacherAndStudents(@Param("nodeId") Long nodeId,@Param("userName") String userName,@Param("nickName") String nickName);
     /**
      * 根据用户Id从老师组获取关联班级及其所有父级路径

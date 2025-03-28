@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.domain.dto.PageDTO;
 import com.xk.entity.AnnuPrize;
 import com.xk.pojo.dto.AnnuPrizeDto;
+import com.xk.pojo.dto.AnnuPrizeQueryDTO;
 import com.xk.pojo.dto.CreateAnnuPrize;
 import com.xk.pojo.dto.UpdateAnnuPrize;
 import com.xk.pojo.vo.AnnuPrizeVo;
@@ -42,5 +43,7 @@ public interface AnnuPrizeService extends IService<AnnuPrize> {
      * @return
      */
     boolean updateAnnuPrize( UpdateAnnuPrize request);
+
+
 }
 

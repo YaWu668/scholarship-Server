@@ -246,5 +246,14 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @throws ServiceException 如果当前节点不存在或目标节点类型不合法，则抛出服务异常
      */
      List<CollegeClass> findChildren(Long currentId, NodeType targetType);
+
+    /**
+     * 根据节点id进行查询用户
+     * @param nodeId 节点id
+     * @param nodeType 节点类型,只能C和G类型
+     * @param userName 账号搜索
+     * @param nickName 名字搜索
+     */
+    void checkListUsersByNode(Long nodeId, NodeType nodeType, String userName, String nickName);
 }
 
