@@ -2,6 +2,9 @@ package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.entity.AnnuHeadCount;
+import com.xk.pojo.dto.UpdateNodeYearlyNumber;
+
+import javax.validation.Valid;
 
 
 /**

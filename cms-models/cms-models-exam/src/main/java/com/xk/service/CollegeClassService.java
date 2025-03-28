@@ -10,6 +10,7 @@ import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.CollegeClassDetailVo;
 import com.xk.domain.vo.CollegeClassVo;
 import com.xk.domain.vo.TreeNodeUserVO;
+import com.xk.entity.AnnuHeadCount;
 import com.xk.entity.CollegeClass;
 import com.xk.enums.NodeType;
 import com.xk.enums.SysRoleEnum;
@@ -17,12 +18,14 @@ import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.MajorRanDto;
 import com.xk.pojo.dto.NodeCreateRequest;
 import com.xk.pojo.dto.NodeUpdateRequest;
+import com.xk.pojo.dto.UpdateNodeYearlyNumber;
 import com.xk.pojo.vo.MajorRankVo;
 import com.xk.pojo.vo.YearlyNumberVo;
 import com.xk.entity.AnnuPrizeApplyRank;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
 import java.util.List;
 
 
@@ -42,7 +45,7 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @param yearlyId 年度id
      * @return
      */
-    YearlyNumberVo selecyYearlyNumberByNodeIdAndYearlyId(Long nodeId, Long yearlyId);
+    AnnuHeadCount selecyYearlyNumberByNodeIdAndYearlyId(Long nodeId, Long yearlyId);
 
     /**
      * 判断传入节点是否属于当前用户
@@ -255,5 +258,12 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @param nickName 名字搜索
      */
     void checkListUsersByNode(Long nodeId, NodeType nodeType, String userName, String nickName);
+    /**
+     * 修改节点年度人数<br>
+     * 只能学院和管理员可以进行
+     * @param request
+     * @return
+     */
+    boolean updateNodeYearlyNumber( UpdateNodeYearlyNumber request);
 }
 

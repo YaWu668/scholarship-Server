@@ -3,10 +3,8 @@ package com.xk.control;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
-import com.xk.pojo.dto.CreateAnnuPrize;
-import com.xk.pojo.dto.NodeCreateRequest;
-import com.xk.pojo.dto.NodeUpdateRequest;
-import com.xk.pojo.dto.UpdateAnnuPrize;
+import com.xk.pojo.dto.*;
+import com.xk.service.AnnuHeadCountService;
 import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +27,10 @@ public class ScholarshipAdminController {
      * 评奖年度服务
      */
     private final AnnuPrizeService annuPrizeService;
+    /**
+     * 年度人数表
+     */
+    private final AnnuHeadCountService annuHeadCountService;
 
     /**
      * 创建评奖年度,过程会  0.创建评奖年,正常参数校验  1.创建年度人数表  2.创建年度人数表,根据选择年级进行创建,从专业进行一级到学院  3.创建申请表
@@ -77,5 +79,14 @@ public class ScholarshipAdminController {
     @Log(title = "修改评奖年度", businessType = BusinessType.UPDATE)
     public Response<?> updateAnnuPrize(@Valid @RequestBody UpdateAnnuPrize request) {
         return annuPrizeService.updateAnnuPrize(request) ? Response.success("修改成功") : Response.error("修改失败");
+    }
+
+    /**
+     * 修改节点年度人数(修改管理员)
+     */
+    @PutMapping("/updateNodeYearlyNumber")
+    @Log(title = "修改节点年度人数", businessType = BusinessType.UPDATE)
+    public Response<?> updateNodeYearlyNumber(@Valid @RequestBody UpdateNodeYearlyNumber request) {
+        return collegeClassService.updateNodeYearlyNumber(request) ? Response.success("修改成功") : Response.error("修改失败");
     }
 }

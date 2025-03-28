@@ -33,6 +33,7 @@ import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.MajorRanDto;
 import com.xk.pojo.dto.NodeCreateRequest;
 import com.xk.pojo.dto.NodeUpdateRequest;
+import com.xk.pojo.dto.UpdateNodeYearlyNumber;
 import com.xk.pojo.vo.MajorRankVo;
 import com.xk.pojo.vo.ScoresVo;
 import com.xk.pojo.vo.YearlyNumberVo;
@@ -791,7 +792,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
-    public YearlyNumberVo selecyYearlyNumberByNodeIdAndYearlyId(Long nodeId, Long yearlyId) {
+    public AnnuHeadCount selecyYearlyNumberByNodeIdAndYearlyId(Long nodeId, Long yearlyId) {
         //1.查询节点
         CollegeClass node = this.getById(nodeId);
         if(node == null){
@@ -813,7 +814,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             throw new ServiceException("该节点下没有该年份的数据");
         }
         //6.返回数据
-        return null;
+        return headCount;
     }
 
     @Override
@@ -2288,6 +2289,26 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             }
         }
         return userRoleKeyMap;
+    }
+
+
+    @Override
+    @Transactional
+    public boolean updateNodeYearlyNumber(UpdateNodeYearlyNumber request) {
+        //1.判断节点是否存在并且只能是同级 专业节点
+        AnnuHeadCount headCount = annuHeadCountService.getById(request.getAnnuHeadCountId());
+        if(headCount == null ){
+            throw new RuntimeException("节点不存在");
+        } else if (NodeType.fromCode(headCount.getCountType()) != NodeType.MAJOR) {
+            throw new RuntimeException("节点类型错误,只能修改专业节点的获奖总人数(人工设定名额)");
+        }
+        //3.再判断有没有当前节点权限(用学院的)
+        if(!this.isNodeBelongsToCollegeUser(headCount.getCollegeClassId())){
+            throw new RuntimeException("没有当前节点权限");
+        }
+        //4
+        headCount.setWinningTotal(String.valueOf(request.getWinningTotal()));
+        return annuHeadCountService.updateById(headCount);
     }
 }
 

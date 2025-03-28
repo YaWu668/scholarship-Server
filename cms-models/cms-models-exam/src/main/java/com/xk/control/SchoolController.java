@@ -8,6 +8,7 @@ import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.TreeNodeUserVO;
+import com.xk.entity.AnnuHeadCount;
 import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.AnnuPrizeDto;
@@ -144,7 +145,7 @@ public class SchoolController extends BaseController {
      */
     @GetMapping("/selecyYearlyNumberByNodeIdAndYearlyId")
     @Log(title = "根据节点id和年度id获取,当前节点设置年度人数", businessType = BusinessType.OTHER)
-    public Response<YearlyNumberVo> selecyYearlyNumberByNodeIdAndYearlyId(Long nodeId, Long yearlyId){
+    public Response<AnnuHeadCount> selecyYearlyNumberByNodeIdAndYearlyId(Long nodeId, Long yearlyId){
         return Response.success(collegeClassService.selecyYearlyNumberByNodeIdAndYearlyId(nodeId,yearlyId));
     }
 
@@ -165,7 +166,6 @@ public class SchoolController extends BaseController {
     public Response<PageDTO<AnnuPrizeApplyRank>> getMajorRanking(MajorRanDto dto){
         return Response.success(collegeClassService.getMajorRanking(dto));
     }
-
 
 
 
