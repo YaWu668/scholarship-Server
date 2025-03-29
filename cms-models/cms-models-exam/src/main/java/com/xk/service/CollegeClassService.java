@@ -119,6 +119,12 @@ public interface CollegeClassService extends IService<CollegeClass> {
 
 
     /**
+     * 传入学生学号集合判断,是否属于当前用户老师和学院人员的角色同时校验
+     * @param studentIds 学生学号
+     */
+    void checkStudentsUser(List<String> studentIds);
+
+    /**
      * 当前用户(老师) 获取自己绑定班级
      * @return 如果没有绑定班级就返回空集合
      */

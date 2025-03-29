@@ -9,13 +9,16 @@ import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.AnnuHeadCount;
+import com.xk.enums.BaseGrades;
 import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.AnnuPrizeDto;
 import com.xk.pojo.dto.MajorRanDto;
+import com.xk.pojo.dto.ScoresImportDto;
 import com.xk.pojo.vo.AnnuPrizeVo;
 import com.xk.pojo.vo.MajorRankVo;
 import com.xk.pojo.vo.YearlyNumberVo;
+import com.xk.service.AnnuPrizeApplyService;
 import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
 import com.xk.entity.AnnuPrizeApplyRank;
@@ -43,6 +46,10 @@ public class SchoolController extends BaseController {
      * 评奖年度服务
      */
     private final AnnuPrizeService annuPrizeService;
+    /**
+     * 申请表
+     */
+    private final AnnuPrizeApplyService annuPrizeApplyService;
     /**
      * 获取学校树形结构,老师,管理员,学院可以使用
      */
@@ -167,6 +174,22 @@ public class SchoolController extends BaseController {
         return Response.success(collegeClassService.getMajorRanking(dto));
     }
 
+
+    /**
+     * 基础分数批量导入,4级,平均英语成绩,体测,德育分
+     * @param file 导入文件,
+     * @param annuPrizeId 评奖年度id
+     * @param type 导入类型: 1代表英语4级(如果比用户表的大就修改用户表的,反之不修改),2代表平均英语成绩,3代表体测,4代表德育分
+     * @return
+     */
+    @PostMapping("/batchImportBaseScore")
+    @Log(title = "基础分数批量导入", businessType = BusinessType.OTHER)
+    public Response<?> batchImportBaseScore(@Valid @RequestPart("file") MultipartFile file,Long annuPrizeId,Integer type){
+        //1.权限校验和数据校验
+        List<ScoresImportDto> dtoList = annuPrizeApplyService.checkBatchImportBaseScore(file, annuPrizeId, BaseGrades.fromCode(type));
+        //2.导入成绩
+        return annuPrizeApplyService.batchImportBaseScore( dtoList, annuPrizeId,BaseGrades.fromCode(type))? Response.success("导入成功") : Response.error("导入失败");
+    }
 
 
 }

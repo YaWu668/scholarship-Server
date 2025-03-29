@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.github.pagehelper.Page;
 import com.xk.entity.AnnuPrizeApply;
+import com.xk.pojo.dto.ApplyUpdateInfo;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

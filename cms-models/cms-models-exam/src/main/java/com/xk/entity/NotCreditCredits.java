@@ -33,11 +33,6 @@ public class NotCreditCredits extends BaseEntity implements Serializable {
    private Long notCreditCreditsId;
 
    /**
-    * 课程编号
-    */
-    private String lessonProgramNumber;
-
-   /**
     * 课程名称
     */
     private String courseName;

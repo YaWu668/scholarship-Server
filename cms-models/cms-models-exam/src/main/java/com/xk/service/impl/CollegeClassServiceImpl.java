@@ -246,6 +246,55 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
+    public void checkStudentsUser(List<String> studnetCode) {
+        //参数校验
+        if (CollUtil.isEmpty(studnetCode)) {
+            throw new ServiceException("参数不能为空");
+        }
+        List<String> erroeMessages = new ArrayList<>();
+        Long userId = SecurityUtils.getUserId();//当前用户id
+        //1.校验学生学号是否存在
+        HashSet<String> userNameSet = new HashSet<>(studnetCode);//去重
+
+        List<SysUser> studentUser = sysUserService.list(new LambdaQueryWrapper<SysUser>().in(SysUser::getUserName, userNameSet));
+
+        Map<String, SysUser> userMap = studentUser.stream().collect(Collectors.toMap(SysUser::getUserName, e -> e));
+
+        userNameSet.forEach(userName -> {
+            if(!userMap.containsKey(userName)){
+                erroeMessages.add("学生学号为" + userName + "的用户不存在");
+            }
+        });
+
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException(StrUtil.join("\n", erroeMessages));
+        }
+
+        //查询学生集合转为id集合
+        List<Long> idList = studentUser.stream().map(e -> e.getUserId()).collect(Collectors.toList());
+
+
+        //2.学生是否为学院人员下面的学生
+        List<Long> collegeStudentIdList = baseMapper.getStudentIdsByInstituteIdAndStudentIds(userId, idList);
+        //3.学生是否为老师的学生
+        List<Long> teacherStudentIdList = baseMapper.getStudentIdsByTeacherIdAndStudentIds(userId, idList);
+
+        //4.查询出来已经绑定集合进行合并为一个集合
+        Collection<Long> myStudentIdList = CollUtil.addAll(collegeStudentIdList, teacherStudentIdList);
+
+        //5.遍历传入用户集合,进行判断是不是当前用户下面的学院
+        Set<Long> set = myStudentIdList.stream().collect(Collectors.toSet());//转换set
+        studentUser.forEach(user -> {//遍历传入用户集合,进行判断是否是学院下面的学生,不存在记录抛出异常
+            if (!set.contains(user.getUserId())) {
+                erroeMessages.add(user.getNickName());
+            }
+        });
+        if (CollUtil.isNotEmpty(erroeMessages)) {
+            throw new ServiceException("这些不是你的学生,不能进行操作:"+StrUtil.join("\n", erroeMessages));
+        }
+    }
+
+    @Override
     public List<Long> teacherGetClassIds() {
         List<TeacherClass> list = teacherClassService.list(new LambdaQueryWrapper<TeacherClass>().eq(TeacherClass::getUserId, SecurityUtils.getUserId()));
         return list==null?
