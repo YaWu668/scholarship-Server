@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
 import com.cms.system.api.domain.pojo.SysUser;
+import com.xk.entity.AnnuPrize;
 import com.xk.entity.AnnuPrizeApply;
 import com.xk.entity.StructurePersonnelImportDTO;
 import com.xk.enums.BaseGrades;
@@ -15,6 +16,7 @@ import com.xk.mapper.AnnuPrizeApplyMapper;
 import com.xk.pojo.dto.ApplyUpdateInfo;
 import com.xk.pojo.dto.ScoresImportDto;
 import com.xk.service.AnnuPrizeApplyService;
+import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
 import com.xk.service.SysUserService;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +49,10 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
      */
     private final AnnuPrizeApplyMapper baseMapper;
     /**
+     * 评奖年度服务
+     */
+    private final AnnuPrizeService annuPrizeService;
+    /**
      * 学院班级服务类
      */
     @Lazy
@@ -62,9 +68,19 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         userExistCheck(dtoList);
         //4.校验这个学生是否属于当前用户
         collegeClassService.checkStudentsUser(dtoList.stream().map(ScoresImportDto::getUserName).collect(Collectors.toList()));
-        //5.todo 校验当前用户是否存在申请表
-        applyExistCheck(dtoList, annuPrizeId);
+        //5.校验年度是否存在，且是否已过期
+        AnnuPrize annuPrize = checkAnnuPrizeExist(annuPrizeId);
+        //6.todo 校验当前用户是否存在申请表
+        applyExistCheck(dtoList, annuPrizeId,annuPrize);
         return dtoList;
+    }
+
+    private AnnuPrize checkAnnuPrizeExist(Long annuPrizeId) {
+        AnnuPrize annuPrize = annuPrizeService.getById(annuPrizeId);
+        if (annuPrize == null || annuPrize.getDelFlag().equals("1")) {
+            throw new ServiceException("当前评奖年度不存在或已过期");
+        }
+        return annuPrize;
     }
 
     /**
@@ -72,7 +88,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
      * @param dtoList Excel数据列表
      * @param annuPrizeId 评奖年度ID
      */
-    private void applyExistCheck(List<ScoresImportDto> dtoList, Long annuPrizeId) {
+    private void applyExistCheck(List<ScoresImportDto> dtoList, Long annuPrizeId,AnnuPrize annuPrize) {
         // 1. 收集所有学号
         List<String> userNames = dtoList.stream()
                 .map(ScoresImportDto::getUserName)
@@ -108,7 +124,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             ScoresImportDto dto = dtoList.get(i);
             Long userId = userNameToUserIdMap.get(dto.getUserName());
             if (userId == null || !existUserIds.contains(userId)) {
-                messages.add("第 " + (i + 2) + " 行：学号 " + dto.getUserName() + " 没有对应的申请表");
+                messages.add("第 " + (i + 2) + " 行：学号:" + dto.getUserName() + "名字:"+dto.getNickName()+"的学生在"+annuPrize.getAnnuPrizeName()+"没有奖学金申请记录\n");
             }
         }
 
