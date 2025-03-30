@@ -26,6 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -51,7 +53,9 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
     /**
      * 评奖年度服务
      */
-    private final AnnuPrizeService annuPrizeService;
+    @Lazy
+    @Autowired
+    private  AnnuPrizeService annuPrizeService;
     /**
      * 学院班级服务类
      */
@@ -223,19 +227,19 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             List<String> rowMessages = new ArrayList<>();
             ScoresImportDto dto = list.get(i);
             if(StrUtil.isBlank(dto.getUserName())){
-                rowMessages.add("学号");
+                rowMessages.add("学号为空");
             }
             if (StrUtil.isBlank(dto.getNickName())){
-                rowMessages.add("姓名");
+                rowMessages.add("姓名为空");
             }
             if (StrUtil.isBlank(dto.getScore())){
-                rowMessages.add("分数");
+                rowMessages.add("分数空为空");
             }else if (!dto.getScore().matches(scoreRegex)) {
                 rowMessages.add("分数格式不正确，必须是大于等于 0 的数字，最多 2 位小数");
             }
             // 如果当前行有错误信息，加入到 messages
             if (!rowMessages.isEmpty()) {
-                messages.add("第 " + (i + 2) + " 行：" + String.join("，", rowMessages));
+                messages.add("第 " + (i + 2) + " 行：" + String.join("，\n", rowMessages));
             }
 
         }
@@ -263,6 +267,16 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             return physicalTestImport(dtoList, annuPrizeId, userList);
         }
         return false;
+    }
+
+    @Override
+    public boolean getBaseScoreImportTemplate(HttpServletResponse response) {
+        try {
+            ExcelUtils.write(response, "基础成绩批量导入", "模板", ScoresImportDto.class, new  ArrayList<>());
+        } catch (IOException e) {
+            return false;
+        }
+        return true;
     }
 
     /**

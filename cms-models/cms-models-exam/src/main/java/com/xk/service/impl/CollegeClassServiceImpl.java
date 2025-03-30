@@ -1226,8 +1226,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
                     e.setScoresList(scoresVoList);
                     //3.账号和项目
                     //todo 没有数据先注释
-//                    e.setUserName(userMap.get(e.getStudnetUserId()).getUserName())
-//                            .setNickName(userMap.get(e.getStudnetUserId()).getNickName());
+                    e.setUserName(userMap.get(e.getStudnetUserId()).getUserName())
+                            .setNickName(userMap.get(e.getStudnetUserId()).getNickName());
                     return e;
                 }).collect(Collectors.toList());
         //4.把排序转为奖项排名
@@ -1245,7 +1245,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
             innerMap.forEach((annuPrizeId, MajorRankVoList) -> {
                 // 调用你的方法，传入 List<MajorRankVo>
                     Map<String, String> map = annuHeadCountMapper.selectPrizeCounts(MajorRankVoList.get(0).getMajorId(), MajorRankVoList.get(0).getAnnuPrizeId());
-               //4.2封装获取等级
+
+                //4.2封装获取等级
                 assignAwardLevels(MajorRankVoList,map);
 
             });
@@ -1289,6 +1290,17 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * @throws NumberFormatException 当奖项名额配置包含非数字内容时抛出
      */
     public void assignAwardLevels(List<AnnuPrizeApplyRank> list, Map<String, String> awardQuotas) {
+        //补充bug校验
+        AnnuPrizeApplyRank selectData= list.get(0);
+        if (selectData != null){
+            CollegeClass node  = this.getById(selectData.getMajorId());
+            CollegeClass parentNode = this.getById(node.getParentId());
+            if(awardQuotas == null || CollUtil.isEmpty(awardQuotas)){
+                throw new ServiceException("查看的节点:"+parentNode.getCollegeName()+"下的节点:"+node.getCollegeName()+"的奖项名额配置为空,当前节点查到的数据为脏数据,申请表和获奖人数同时存在,请联系管理员");
+            }
+        }
+
+
         // ====== 第一阶段：数据校验 ======
         // 使用HashSet检测重复的creditRank
         Set<Long> rankSet = new HashSet<>();
@@ -1298,7 +1310,6 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
                 throw new ServiceException("存在重复的creditRank: " + rank);
             }
         }
-
         // ====== 第二阶段：数据预处理 ======
         // 过滤无效数据并按creditRank升序排序
         List<AnnuPrizeApplyRank> temp = new ArrayList<>(list);
@@ -1634,7 +1645,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         scoresVo.setScoresId(bean.getScoresId());
         scoresVo.setAnnuPrizeApplyId(bean.getAnnuPrizeApplyId());
         scoresVo.setSemester(bean.getSemester());
-        scoresVo.setLessonProgramNumber(bean.getLessonProgramNumber());
+//        scoresVo.setLessonProgramNumber(bean.getLessonProgramNumber());
         scoresVo.setCourseName(bean.getCourseName());
         scoresVo.setScores(bean.getScores());
         scoresVo.setCredits(bean.getCredits());

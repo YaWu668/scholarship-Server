@@ -43,7 +43,7 @@ public class ScoresVo extends BaseEntity {
    /**
     * 课程编号
     */
-    private String lessonProgramNumber;
+//    private String lessonProgramNumber;
 
    /**
     * 课程名称

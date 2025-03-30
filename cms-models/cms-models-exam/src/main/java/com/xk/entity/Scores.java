@@ -43,11 +43,6 @@ public class Scores extends BaseEntity implements Serializable {
     private String semester;
 
    /**
-    * 课程编号
-    */
-    private String lessonProgramNumber;
-
-   /**
     * 课程名称
     */
     private String courseName;

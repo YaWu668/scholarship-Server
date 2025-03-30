@@ -325,7 +325,7 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "    WHERE ic.type = 'G'\n" +
             "      AND sc.user_id IN\n" +
             "        <foreach collection='studentIds' item='id' open='(' separator=',' close=')'> \n" +
-            "            #{studentId}\n" +
+            "            #{id}\n" +
             "        </foreach>"+
             "</script>")
     List<Long> getStudentIdsByInstituteIdAndStudentIds(@Param("Institute") Long Institute, @Param("studentIds") Collection<Long> studentIds);

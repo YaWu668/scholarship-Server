@@ -184,12 +184,34 @@ public class SchoolController extends BaseController {
      */
     @PostMapping("/batchImportBaseScore")
     @Log(title = "基础分数批量导入", businessType = BusinessType.OTHER)
-    public Response<?> batchImportBaseScore(@Valid @RequestPart("file") MultipartFile file,Long annuPrizeId,Integer type){
+    public Response<?> batchImportBaseScore( @Valid @RequestPart("file") MultipartFile file,Long annuPrizeId,Integer type){
         //1.权限校验和数据校验
         List<ScoresImportDto> dtoList = annuPrizeApplyService.checkBatchImportBaseScore(file, annuPrizeId, BaseGrades.fromCode(type));
         //2.导入成绩
         return annuPrizeApplyService.batchImportBaseScore( dtoList, annuPrizeId,BaseGrades.fromCode(type))? Response.success("导入成功") : Response.error("导入失败");
     }
+
+    /**
+     * 获取基础分数批量导入的模板
+     */
+    @GetMapping("/getBaseScoreImportTemplate")
+    @Log(title = "获取基础分数批量导入的模板", businessType = BusinessType.OTHER)
+    public Response<?> getBaseScoreImportTemplate(HttpServletResponse response){
+        return annuPrizeApplyService.getBaseScoreImportTemplate(response)? Response.success("获取成功") : Response.error("获取失败");
+    }
+
+
+    /**
+     * 根据评奖年度id导入课程成绩(会动态计算学分积)
+     */
+//    @PostMapping("/batchImportScore")
+//    @Log(title = "根据评奖年度id导入课程成绩", businessType = BusinessType.OTHER)
+//    public Response<?> batchImportScore(@Valid @RequestPart("file") MultipartFile file,Long annuPrizeId){
+//        //1.权限校验和数据校验
+//        List<ScoresImportDto> dtoList = annuPrizeApplyService.checkBatchImportBaseScore(file, annuPrizeId, BaseGrades.COURSE);
+//        //2.导入成绩
+////        return annuPrizeApplyService.batchImportScore( dtoList, annuPrizeId)? Response.success("导入成功") : Response.error("导入失败");
+//    }
 
 
 }

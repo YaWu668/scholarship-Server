@@ -6,6 +6,7 @@ import com.xk.enums.BaseGrades;
 import com.xk.pojo.dto.ScoresImportDto;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import java.util.List;
 
 
@@ -33,5 +34,12 @@ public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
      * @return
      */
     boolean batchImportBaseScore(List<ScoresImportDto> dtoList,Long annuPrizeId, BaseGrades baseGrades);
+
+    /**
+     * 获取基础成绩导入模板
+     * @param response
+     * @return
+     */
+    boolean getBaseScoreImportTemplate(HttpServletResponse response);
 }
 
