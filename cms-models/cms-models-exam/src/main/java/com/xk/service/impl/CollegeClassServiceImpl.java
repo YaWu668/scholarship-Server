@@ -1702,7 +1702,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      */
     private Map<Long,List<Scores>> getScoreRanking(List<AnnuPrizeApplyRank> list) {
         //1.转申请表id
-        List<Long> ids = list.stream().map(e -> e.getAnnuPrizeId()).collect(Collectors.toList());
+        List<Long> ids = list.stream().map(e -> e.getAnnuPrizeApplyId()).collect(Collectors.toList());
         if (CollUtil.isEmpty(ids)) {
             return null;
         }
