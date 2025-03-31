@@ -25,6 +25,6 @@ public enum BaseGrades {
                 return type;
             }
         }
-        throw new ServiceException("无效的节点类型");
+        throw new ServiceException("无效的类型,type:1为4级 type2:平均英语成绩 type3:体测 type4:德育分 ");
     }
 }

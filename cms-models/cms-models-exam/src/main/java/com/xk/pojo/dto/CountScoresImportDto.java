@@ -1,20 +1,14 @@
 package com.xk.pojo.dto;
 
 import com.alibaba.excel.annotation.ExcelProperty;
-import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.NoArgsConstructor;
-import lombok.experimental.Accessors;
+
 
 /**
  * 导入成绩(计算学分积)
  */
 @Data
-@AllArgsConstructor
-@NoArgsConstructor
-@Accessors(chain = true)
 public class CountScoresImportDto {
-
     /**
      * 学号
      */
@@ -51,8 +45,8 @@ public class CountScoresImportDto {
     @ExcelProperty(value = "成绩类别", index = 6)
     private String gradeCategory;
     /**
-     * 是否计算学分绩(N代表:不计算,Y代表:计算)
+     * 是否计算学分绩(N代表:不计算,Y代表:计算,不填留空默认为Y)
      */
-    @ExcelProperty(value = "是否计算学分绩(N代表:不计算,Y代表:计算)", index = 7)
+    @ExcelProperty(value = "是否计算学分绩(N代表:不计算,Y代表:计算,不填留空默认为Y)", index = 7)
     private String isCreditCredits;
 }

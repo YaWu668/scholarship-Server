@@ -9,6 +9,7 @@ import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.entity.*;
+import com.xk.enums.ApplyStatus;
 import com.xk.enums.BaseGrades;
 import com.xk.enums.ScoresSrtType;
 import com.xk.mapper.AnnuPrizeApplyMapper;
@@ -84,7 +85,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
     @Override
     public boolean getBatchImportScoreTemplate(HttpServletResponse response) {
         try {
-            ExcelUtils.write(response, "奖学金成绩批量导入模板", "模板", CountScoresImportDto.class, new  ArrayList<>());
+            ExcelUtils.write(response, "课程成绩导入", "模板", CountScoresImportDto.class, new  ArrayList<>());
         } catch (IOException e) {
             return false;
         }
@@ -281,6 +282,11 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             throw new ServiceException("解析错误");
         }
 
+
+        if (CollUtil.isEmpty(dtoList)) {
+            throw new ServiceException("没有数据");
+        }
+
         //1.错误信息
         List<String> messages = new ArrayList<>();
 
@@ -313,7 +319,8 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
                 rowMessages.add("成绩类别不能为空");
             }
             if (StrUtil.isBlank(dto.getIsCreditCredits())){
-                rowMessages.add("是否计算学分绩不能为空");
+//                rowMessages.add("是否计算学分绩不能为空");
+                dto.setIsCreditCredits("Y");
             }
 
             if(CollUtil.isNotEmpty(rowMessages)){
@@ -441,6 +448,9 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
                         .eq(AnnuPrizeApply::getAnnuPrizeId, annuPrizeId)
                         .in(AnnuPrizeApply::getStudnetUserId, userIds)
         );
+        //map key:用户ID，value:申请表对象
+        Map<Long, AnnuPrizeApply> applyMap = applyList.stream().collect(Collectors.toMap(AnnuPrizeApply::getStudnetUserId, e -> e));
+
         Set<Long> existUserIds = applyList.stream()
                 .map(AnnuPrizeApply::getStudnetUserId)
                 .collect(Collectors.toSet());
@@ -452,6 +462,12 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             Long userId = userNameToUserIdMap.get(dto.getUserName());
             if (userId == null || !existUserIds.contains(userId)) {
                 messages.add("第 " + (i + 2) + " 行：学号:" + dto.getUserName() + "名字:"+dto.getNickName()+"的学生在"+annuPrize.getAnnuPrizeName()+"没有奖学金申请记录\n");
+            }else {
+                AnnuPrizeApply apply = applyMap.get(userId);
+                ApplyStatus applyStatus = ApplyStatus.fromCode(apply.getStatus());
+                if (apply == null || applyStatus != ApplyStatus.NOT_APPLIED || ApplyStatus.APPLIED != applyStatus ){
+                    messages.add("第 " + (i + 2) + " 行：学号:" + dto.getUserName() + "名字:"+dto.getNickName()+"的学生在"+annuPrize.getAnnuPrizeName()+"的申请状态为:"+applyStatus.getDescription()+"是无法进成绩导入操作,合法导入状态是"+ApplyStatus.NOT_APPLIED.getDescription()+"和"+ApplyStatus.APPLIED.getDescription()+"\n");
+                }
             }
         }
 

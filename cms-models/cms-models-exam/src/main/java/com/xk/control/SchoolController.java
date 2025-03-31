@@ -207,7 +207,7 @@ public class SchoolController extends BaseController {
      */
     @PostMapping("/batchImportScore")
     @Log(title = "根据评奖年度id导入课程成绩", businessType = BusinessType.OTHER)
-    public Response<?> batchImportScore(@Valid @RequestPart("file") MultipartFile file,Long annuPrizeId){
+    public Response<?> batchImportScore( @RequestPart("file") MultipartFile file,Long annuPrizeId){
         //1.权限校验和数据校验
         List<CountScoresImportDto> dtoList = annuPrizeApplyService.checkBatchImportScore(file, annuPrizeId);
         //2.导入成绩
