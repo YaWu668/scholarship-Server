@@ -203,7 +203,7 @@ public class SchoolController extends BaseController {
 
 
     /**
-     * 根据评奖年度id导入课程成绩(会动态计算学分积)(已经写好权限校验)
+     * 根据评奖年度id导入课程成绩(会动态计算学分积和判断是否挂科)(已经写好权限校验)
      */
     @PostMapping("/batchImportScore")
     @Log(title = "根据评奖年度id导入课程成绩", businessType = BusinessType.OTHER)
@@ -212,6 +212,17 @@ public class SchoolController extends BaseController {
         List<CountScoresImportDto> dtoList = annuPrizeApplyService.checkBatchImportScore(file, annuPrizeId);
         //2.导入成绩
         return annuPrizeApplyService.batchImportScore( dtoList, annuPrizeId)? Response.success("导入成功") : Response.error("导入失败");
+    }
+
+    /**
+     * 获取课程成绩批量导入的模板(会动态计算学分积和判断是否挂科)
+     * @param response
+     * @return
+     */
+    @GetMapping("/getBatchImportScoreTemplate")
+    @Log(title = "获取课程成绩批量导入的模板", businessType = BusinessType.OTHER)
+    public Response<?> getBatchImportScoreTemplate(HttpServletResponse response){
+        return annuPrizeApplyService.getBatchImportScoreTemplate(response)? Response.success("获取成功") : Response.error("获取失败");
     }
 
 

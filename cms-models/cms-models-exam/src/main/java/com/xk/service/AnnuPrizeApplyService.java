@@ -28,6 +28,12 @@ public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
     List<CountScoresImportDto> checkBatchImportScore(@Valid MultipartFile file, Long annuPrizeId);
 
     /**
+     * 获取基础成绩导入模板
+     * @param response
+     * @return
+     */
+    boolean getBatchImportScoreTemplate(HttpServletResponse response);
+    /**
      * 根据评奖年度id导入课程成绩(会动态计算学分积)
      * @param dtoList 待导入的数据
      * @param annuPrizeId 评奖年度id
@@ -59,6 +65,7 @@ public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
      * @return
      */
     boolean getBaseScoreImportTemplate(HttpServletResponse response);
+
 
 }
 

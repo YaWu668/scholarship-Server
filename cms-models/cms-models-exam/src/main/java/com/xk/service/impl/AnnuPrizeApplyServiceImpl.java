@@ -82,6 +82,16 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
     }
 
     @Override
+    public boolean getBatchImportScoreTemplate(HttpServletResponse response) {
+        try {
+            ExcelUtils.write(response, "奖学金成绩批量导入模板", "模板", CountScoresImportDto.class, new  ArrayList<>());
+        } catch (IOException e) {
+            return false;
+        }
+        return false;
+    }
+
+    @Override
     @Transactional
     public boolean batchImportScore(List<CountScoresImportDto> dtoList, Long annuPrizeId) {
         //1.准备基础数据
