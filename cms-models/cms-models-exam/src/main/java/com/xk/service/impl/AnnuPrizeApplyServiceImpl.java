@@ -10,10 +10,12 @@ import com.cms.common.core.utils.ExcelUtils;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.entity.AnnuPrize;
 import com.xk.entity.AnnuPrizeApply;
+import com.xk.entity.ScoreEnum;
 import com.xk.entity.StructurePersonnelImportDTO;
 import com.xk.enums.BaseGrades;
 import com.xk.mapper.AnnuPrizeApplyMapper;
 import com.xk.pojo.dto.ApplyUpdateInfo;
+import com.xk.pojo.dto.CountScoresImportDto;
 import com.xk.pojo.dto.ScoresImportDto;
 import com.xk.service.AnnuPrizeApplyService;
 import com.xk.service.AnnuPrizeService;
@@ -62,6 +64,160 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
     @Lazy
     @Autowired
     private  CollegeClassService collegeClassService;
+
+    @Override
+    public List<CountScoresImportDto> checkBatchImportScore(MultipartFile file, Long annuPrizeId) {
+        //1.读取数据,非空校验,根据学号分组校验;同一学生不能导入两个相同的课程;分数校验和转换(优先转为95分这种) & 是否计算学分绩校验(分数范围100~0)
+        List<CountScoresImportDto> dtoList = readBatchImportScore(file);
+        //2.校验用户是否当前用户,利用checkBatchImportBaseScore()方法之前写的转换为ScoresImportDto
+        List<ScoresImportDto> checkList = dtoList.stream().map(e -> toScoresImportDtoForCountScoresImportDto(e)).collect(Collectors.toList());
+        userExistCheck(checkList);
+        //4.校验这个学生是否属于当前用户,传入学生的学号集合,利用之前写checkBatchImportBaseScore()方法
+        collegeClassService.checkStudentsUser(checkList.stream().map(ScoresImportDto::getUserName).distinct().collect(Collectors.toList()));
+        //5.校验年度是否存在，且是否已过期,利用之前写的
+        AnnuPrize annuPrize = checkAnnuPrizeExist(annuPrizeId);
+        //6.校验当前用户是否存在申请表,利用之前写的
+        applyExistCheck(checkList, annuPrizeId,annuPrize);
+        return dtoList;
+    }
+
+    @Override
+    @Transactional
+    public boolean batchImportScore(List<CountScoresImportDto> dtoList, Long annuPrizeId) {
+        //1.准备基础数据
+        // 1.1 按学号分组
+        Map<String, List<CountScoresImportDto>> groupedByUserName = dtoList.stream()
+                .collect(Collectors.groupingBy(CountScoresImportDto::getUserName));
+        //1.2 获取导入信息的用户集合
+        List<SysUser> userList = sysUserService.lambdaQuery().in(SysUser::getUserName, groupedByUserName.keySet()).list();
+        //1.3
+        return false;
+    }
+
+    public  ScoresImportDto toScoresImportDtoForCountScoresImportDto(CountScoresImportDto dto) {
+        if (dto == null) {
+            return null;
+        }
+        ScoresImportDto scoresImportDto = new ScoresImportDto();
+        scoresImportDto.setUserName(dto.getUserName());
+        scoresImportDto.setNickName(dto.getNickName());
+        return scoresImportDto;
+    }
+
+    /**
+     * Execl读取和校验数
+     * @param file
+     * @return
+     */
+    private  List<CountScoresImportDto> readBatchImportScore(MultipartFile file) {
+        List<CountScoresImportDto> dtoList = null;
+        try {
+            dtoList = ExcelUtils.read(file, CountScoresImportDto.class);
+        } catch (Exception e) {
+            throw new ServiceException("解析错误");
+        }
+
+        //1.错误信息
+        List<String> messages = new ArrayList<>();
+
+        for (int i = 0; i < dtoList.size(); i++) {
+            CountScoresImportDto dto = dtoList.get(i);
+           //记录当前行错误信息
+            List<String> rowMessages = new ArrayList<>();
+            if (StrUtil.isBlank(dto.getUserName())){
+                rowMessages.add("学号不能为空");
+            }
+            if (StrUtil.isBlank(dto.getNickName())){
+                rowMessages.add("姓名不能为空");
+            }
+            if (StrUtil.isBlank(dto.getSemester())){
+                rowMessages.add("学期不能为空");
+            }
+            if (StrUtil.isBlank(dto.getCourseName())){
+                rowMessages.add("课程名称不能为空");
+            }
+            if (StrUtil.isBlank(dto.getScores())){
+                rowMessages.add("分数不能为空");
+            }
+            if (StrUtil.isBlank(dto.getCredits())){
+                rowMessages.add("学分不能为空");
+            }
+            if (StrUtil.isBlank(dto.getGradeCategory())){
+                rowMessages.add("成绩类别不能为空");
+            }
+            if (StrUtil.isBlank(dto.getIsCreditCredits())){
+                rowMessages.add("是否计算学分绩不能为空");
+            }
+
+            if(CollUtil.isNotEmpty(rowMessages)){
+                messages.add("第" + (i + 2) + "行："+CollUtil.join(rowMessages,","));
+            }
+        }
+
+        if(CollUtil.isNotEmpty(messages)){
+            throw new ServiceException("数据校验失败："+CollUtil.join(messages,";\n"));
+        }
+
+
+        // 2. 根据学号分组校验：同一学生不能导入两个相同的课程
+        Map<String, Set<String>> studentCourseMap = new HashMap<>();
+        for (int i = 0; i < dtoList.size(); i++) {
+            CountScoresImportDto dto = dtoList.get(i);
+            String studentId = dto.getUserName();
+            String courseName = dto.getCourseName();
+
+            studentCourseMap.putIfAbsent(studentId, new HashSet<>());
+            if (studentCourseMap.get(studentId).contains(courseName)) {
+                messages.add("第" + (i + 2) + "行：同一学生不能同时导入两个相同的课程");
+            } else {
+                studentCourseMap.get(studentId).add(courseName);
+            }
+        }
+        // 3. 分数校验和转换 & 是否计算学分绩校验
+        // 正则表达式：匹配0~100之间的数字，允许最多2位小数
+        String regex = "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$";
+
+        for (int i = 0; i < dtoList.size(); i++) {
+            CountScoresImportDto dto = dtoList.get(i);
+            String scoreStr = dto.getScores();
+
+            // 使用枚举进行文字描述转换
+            ScoreEnum scoreEnum = ScoreEnum.fromText(scoreStr);
+            if (scoreEnum != null) {
+                // 文字描述转换为对应数值
+                dto.setScores(String.valueOf(scoreEnum.getScore()));
+            } else {
+                // 按数值字符串进行校验
+                if (!scoreStr.matches(regex)) {
+                    messages.add("第" + (i + 2) + "行：分数格式不正确，必须是0~100之间的数字，最多两位小数");
+                } else {
+                    // 再次校验数值是否在0~100范围内
+                    try {
+                        double scoreVal = Double.parseDouble(scoreStr);
+                        if (scoreVal < 0 || scoreVal > 100) {
+                            messages.add("第" + (i + 2) + "行：分数值不在0~100范围内");
+                        }
+                    } catch (NumberFormatException e) {
+                        messages.add("第" + (i + 2) + "行：分数格式错误");
+                    }
+                }
+            }
+
+            // 是否计算学分绩校验，仅允许"N"或"Y"（忽略大小写）
+            String isCredit = dto.getIsCreditCredits();
+            if (!"N".equalsIgnoreCase(isCredit) && !"Y".equalsIgnoreCase(isCredit)) {
+                messages.add("第" + (i + 2) + "行：是否计算学分绩数据错误,只能为N或Y");
+            }
+        }
+
+        if (CollUtil.isNotEmpty(messages)){
+            throw new ServiceException("数据校验失败：" + CollUtil.join(messages, ";\n"));
+        }
+
+        // 如果没有错误，可以继续后续业务处理，此处返回dtoList作为示例
+        return dtoList;
+    }
+
     @Override
     public List<ScoresImportDto> checkBatchImportBaseScore(MultipartFile file,Long annuPrizeId, BaseGrades baseGrades) {
         //1.读取数据,为null和分数正确的数据
@@ -70,7 +226,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         userNameRepeatTheCheck(dtoList);
         //3.校验用户是否存在
         userExistCheck(dtoList);
-        //4.校验这个学生是否属于当前用户
+        //4.校验这个学生是否属于当前用户,传入学生的学号集合
         collegeClassService.checkStudentsUser(dtoList.stream().map(ScoresImportDto::getUserName).collect(Collectors.toList()));
         //5.校验年度是否存在，且是否已过期
         AnnuPrize annuPrize = checkAnnuPrizeExist(annuPrizeId);
@@ -134,7 +290,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
 
         // 6. 抛出异常
         if (!messages.isEmpty()) {
-            throw new ServiceException("数据校验失败：" + String.join("; ", messages));
+            throw new ServiceException("数据校验失败：" + String.join(";\n ", messages));
         }
     }
 
@@ -227,26 +383,26 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             List<String> rowMessages = new ArrayList<>();
             ScoresImportDto dto = list.get(i);
             if(StrUtil.isBlank(dto.getUserName())){
-                rowMessages.add("学号为空");
+                rowMessages.add("学号不能为空");
             }
             if (StrUtil.isBlank(dto.getNickName())){
-                rowMessages.add("姓名为空");
+                rowMessages.add("姓名不能为空");
             }
             if (StrUtil.isBlank(dto.getScore())){
-                rowMessages.add("分数空为空");
+                rowMessages.add("分数不能为空");
             }else if (!dto.getScore().matches(scoreRegex)) {
                 rowMessages.add("分数格式不正确，必须是大于等于 0 的数字，最多 2 位小数");
             }
             // 如果当前行有错误信息，加入到 messages
             if (!rowMessages.isEmpty()) {
-                messages.add("第 " + (i + 2) + " 行：" + String.join("，\n", rowMessages));
+                messages.add("第 " + (i + 2) + " 行：" + String.join("，", rowMessages));
             }
 
         }
 
         // 如果 messages 非空，则抛出异常，返回所有错误信息
         if (!messages.isEmpty()) {
-            throw new ServiceException("数据校验失败：" + String.join("; ", messages));
+            throw new ServiceException("数据校验失败：" + String.join("; \n", messages));
         }
         return CollUtil.isEmpty(list)?CollUtil.toList():list;
     }

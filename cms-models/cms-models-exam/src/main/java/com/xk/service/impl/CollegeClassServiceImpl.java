@@ -144,12 +144,12 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         // 1. 检查节点是否存在
         CollegeClass node = this.getById(nodeId);
         if (node == null) {
-            throw new IllegalArgumentException("节点不存在");
+            throw new ServiceException("节点不存在");
         }
 
         // 2. 检查是否存在子节点
         if (baseMapper.countChildrenByParentId(nodeId) > 0) {
-            throw new IllegalStateException("存在子节点，无法删除");
+            throw new ServiceException("存在子节点，无法删除");
         }
 
 
@@ -170,7 +170,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
                 break;
         }
         if (hasBindings) {
-            throw new IllegalStateException("存在人员绑定，无法删除");
+            throw new ServiceException("存在人员绑定，无法删除");
         }
 
         // 3. 执行删除

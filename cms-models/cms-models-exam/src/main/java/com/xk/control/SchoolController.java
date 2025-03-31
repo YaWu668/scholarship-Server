@@ -13,6 +13,7 @@ import com.xk.enums.BaseGrades;
 import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.AnnuPrizeDto;
+import com.xk.pojo.dto.CountScoresImportDto;
 import com.xk.pojo.dto.MajorRanDto;
 import com.xk.pojo.dto.ScoresImportDto;
 import com.xk.pojo.vo.AnnuPrizeVo;
@@ -176,7 +177,7 @@ public class SchoolController extends BaseController {
 
 
     /**
-     * 基础分数批量导入,4级,平均英语成绩,体测,德育分
+     * 基础分数批量导入,4级,平均英语成绩,体测,德育分(已经写好权限校验)
      * @param file 导入文件,
      * @param annuPrizeId 评奖年度id
      * @param type 导入类型: 1代表英语4级(如果比用户表的大就修改用户表的,反之不修改),2代表平均英语成绩,3代表体测,4代表德育分
@@ -202,16 +203,16 @@ public class SchoolController extends BaseController {
 
 
     /**
-     * 根据评奖年度id导入课程成绩(会动态计算学分积)
+     * 根据评奖年度id导入课程成绩(会动态计算学分积)(已经写好权限校验)
      */
-//    @PostMapping("/batchImportScore")
-//    @Log(title = "根据评奖年度id导入课程成绩", businessType = BusinessType.OTHER)
-//    public Response<?> batchImportScore(@Valid @RequestPart("file") MultipartFile file,Long annuPrizeId){
-//        //1.权限校验和数据校验
-//        List<ScoresImportDto> dtoList = annuPrizeApplyService.checkBatchImportBaseScore(file, annuPrizeId, BaseGrades.COURSE);
-//        //2.导入成绩
-////        return annuPrizeApplyService.batchImportScore( dtoList, annuPrizeId)? Response.success("导入成功") : Response.error("导入失败");
-//    }
+    @PostMapping("/batchImportScore")
+    @Log(title = "根据评奖年度id导入课程成绩", businessType = BusinessType.OTHER)
+    public Response<?> batchImportScore(@Valid @RequestPart("file") MultipartFile file,Long annuPrizeId){
+        //1.权限校验和数据校验
+        List<CountScoresImportDto> dtoList = annuPrizeApplyService.checkBatchImportScore(file, annuPrizeId);
+        //2.导入成绩
+        return annuPrizeApplyService.batchImportScore( dtoList, annuPrizeId)? Response.success("导入成功") : Response.error("导入失败");
+    }
 
 
 }
