@@ -8,19 +8,15 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
 import com.cms.system.api.domain.pojo.SysUser;
-import com.xk.entity.AnnuPrize;
-import com.xk.entity.AnnuPrizeApply;
-import com.xk.entity.ScoreEnum;
-import com.xk.entity.StructurePersonnelImportDTO;
+import com.xk.entity.*;
 import com.xk.enums.BaseGrades;
+import com.xk.enums.ScoresSrtType;
 import com.xk.mapper.AnnuPrizeApplyMapper;
 import com.xk.pojo.dto.ApplyUpdateInfo;
 import com.xk.pojo.dto.CountScoresImportDto;
 import com.xk.pojo.dto.ScoresImportDto;
-import com.xk.service.AnnuPrizeApplyService;
-import com.xk.service.AnnuPrizeService;
-import com.xk.service.CollegeClassService;
-import com.xk.service.SysUserService;
+import com.xk.service.*;
+import com.xk.utils.GpaCalcUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -52,6 +48,10 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
      * 申请表
      */
     private final AnnuPrizeApplyMapper baseMapper;
+    /**
+     * 成绩服务类
+     */
+    private final ScoresService scoresService;
     /**
      * 评奖年度服务
      */
@@ -88,10 +88,164 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         // 1.1 按学号分组
         Map<String, List<CountScoresImportDto>> groupedByUserName = dtoList.stream()
                 .collect(Collectors.groupingBy(CountScoresImportDto::getUserName));
-        //1.2 获取导入信息的用户集合
+
+
+        //1.2 获取导入信息的用户集合 转为 key:学号 value:用户实体类
         List<SysUser> userList = sysUserService.lambdaQuery().in(SysUser::getUserName, groupedByUserName.keySet()).list();
-        //1.3
-        return false;
+        // key:学号 value:用户实体类
+        Map<String, SysUser> userMap = userList.stream().collect(Collectors.toMap(SysUser::getUserName, e -> e));
+
+
+        //1.3根据用户id和评奖年度id获取奖学金申请表
+        List<AnnuPrizeApply> applyList = this.lambdaQuery()
+                .eq(AnnuPrizeApply::getAnnuPrizeId, annuPrizeId)
+                .in(AnnuPrizeApply::getStudnetUserId, userList.stream().map(SysUser::getUserId).collect(Collectors.toList()))
+                .list();
+        //用户id为key value:奖学金申请表实体类
+        Map<Long, AnnuPrizeApply> applyMap = applyList.stream().collect(Collectors.toMap(AnnuPrizeApply::getStudnetUserId, e -> e));
+
+        //1.4获取成绩表 再根据申请表id进行分组
+        List<Scores> scoresList = scoresService.lambdaQuery()
+                .in(Scores::getAnnuPrizeApplyId, applyList.stream().map(AnnuPrizeApply::getAnnuPrizeApplyId).collect(Collectors.toList()))
+                .list();
+        // key申请表id value:成绩表List集合
+        Map<Long, List<Scores>> scoresMap = scoresList.stream().collect(Collectors.groupingBy(Scores::getAnnuPrizeApplyId));
+
+        //2.校验数据库中导入的课程是否重复
+        checkDatabaseCourseRepeatImports(groupedByUserName, userMap, applyMap, scoresMap);
+
+        //4.遍历导入集合
+        batchImportScores(groupedByUserName, userMap, applyMap, scoresMap);
+
+        //3.批量导入数据
+        return true;
+    }
+
+    /**
+     * 批量导入成绩
+     * @param groupedByUserName key:学号 value:成绩集合
+     * @param userMap key:学号 value:用户实体类
+     * @param applyMap key:用户id value:奖学金申请表实体类
+     * @param scoresMap key:申请表id value:成绩集合
+     */
+    private void batchImportScores(Map<String, List<CountScoresImportDto>> groupedByUserName, Map<String, SysUser> userMap, Map<Long, AnnuPrizeApply> applyMap, Map<Long, List<Scores>> scoresMap) {
+        groupedByUserName.forEach((userName, importScoresList) -> {
+            //4.1  用户实体类,可以获取用户id
+            SysUser sysUser = userMap.get(userName);
+            //4.2 根据用户id获取申请表
+            AnnuPrizeApply apply = applyMap.get(sysUser.getUserId());
+            //4.3根据申请表id获取原本的成绩集合
+            List<Scores> scores = scoresMap.get(apply.getAnnuPrizeApplyId());
+
+            //4.4 把原本成绩和导入的成绩进行合并新集合
+            List<Scores> newList = CollUtil.newArrayList(); //新集合
+
+            //4.4.1导入集合转换一下
+            List<Scores> newScoresList = importScoresList.stream()
+                    .map(e -> toScoresFromCountScoresImportDto(e, apply.getAnnuPrizeApplyId()))
+                    .collect(Collectors.toList());
+
+            //4.4.2把原本成绩和导入成绩合并到新集合中
+            CollUtil.addAll(newList, scores);
+            CollUtil.addAll(newList, newScoresList);
+
+            //4.4.3 根据 newList的成绩集合计算新的学分绩写入申请表当中,并且如果存在挂科就写入挂科Y,反正写入N
+            BigDecimal bigDecimal = GpaCalcUtil.calculateGpaRoundThirdDigit(newList);//新的学分绩
+            //4.4.4 如果存在挂科就写入挂科Y,反之写入N
+            boolean fail = GpaCalcUtil.isFAIL(newList);//挂科返回true,无挂科返回false
+            apply.setIsFail(fail ? "Y" : "N");
+            apply.setCreditCredits(bigDecimal.toString());
+            //4.4.5 更新申请表
+            if(!this.updateById(apply)){
+                throw new ServiceException("学号:"+sysUser.getUserName()+"姓名"+sysUser.getNickName()+"更新奖学金申请表失败");
+            }
+
+            if(!scoresService.saveOrUpdateBatch(newList)){
+                 throw new ServiceException("学号:"+sysUser.getUserName()+"姓名"+sysUser.getNickName()+"更新奖学金申请表失败");
+            }
+
+        });
+    }
+
+    /**
+     * 将CountScoresImportDto转换为Scores
+     * @param dto 导入成绩dto类
+     * @param annuPrizeApplyId 奖学金申请表id
+     * @return
+     */
+    public static Scores toScoresFromCountScoresImportDto(CountScoresImportDto dto, Long annuPrizeApplyId) {
+        if (dto == null) {
+            return null;
+        }
+        Scores scores = new Scores();
+        scores.setAnnuPrizeApplyId(annuPrizeApplyId);
+        scores.setSemester(dto.getSemester());
+        scores.setCourseName(dto.getCourseName());
+        scores.setScores(dto.getScores());
+        scores.setCredits(dto.getCredits());
+        scores.setGradeCategory(dto.getGradeCategory());
+        scores.setIsCreditCredits(dto.getIsCreditCredits());
+        return scores;
+    }
+
+    /**
+     * 检查数据库中课程是否被重复导入<br>
+     * 该方法主要用于防止同一课程在数据库中被重复导入，以确保数据的唯一性和准确性<br><br>
+     *
+     * @param groupedByUserName 按用户名分组的导入数据集合，用于遍历每个用户的导入信息
+     * @param userMap 用户名与用户实体的映射，用于获取用户详细信息
+     * @param applyMap 申请ID与申请实体的映射，用于获取用户的申请表信息
+     * @param scoresMap 申请ID与成绩集合的映射，用于获取已有的成绩数据
+     */
+    private static void checkDatabaseCourseRepeatImports(Map<String, List<CountScoresImportDto>> groupedByUserName, Map<String, SysUser> userMap, Map<Long, AnnuPrizeApply> applyMap, Map<Long, List<Scores>> scoresMap) {
+        // 1. 错误信息集合
+        List<String> messages = new ArrayList<>();
+        //2.遍历导入集合
+        groupedByUserName.forEach((userName, importScoresList) -> {
+            //2.1  用户实体类,可以获取用户id
+            SysUser sysUser = userMap.get(userName);
+            //2.2 根据用户id获取申请表
+            AnnuPrizeApply apply = applyMap.get(sysUser.getUserId());
+            //2.3根据申请表id获取原本的成绩集合
+            List<Scores> scores = scoresMap.get(apply.getAnnuPrizeApplyId());
+
+            //2.4 校验当前用户导入的成绩 和 数据库当中是否有重复的
+
+            // 2.4.1 将数据库中已存在的课程名称存入一个Set中
+            Set<String> existingCourses = new HashSet<>();
+            if (scores != null) {
+                for (Scores score : scores) {
+                    existingCourses.add(score.getCourseName());
+                }
+            }
+
+            // 2.4.2 遍历导入的成绩集合，检查内部重复及与数据库的重复
+            Set<String> importedCourses = new HashSet<>();
+            // 用于记录当前用户重复导入的课程名称
+            Set<String> duplicateCourses = new HashSet<>();
+
+            for (CountScoresImportDto importScore : importScoresList) {
+                String courseName = importScore.getCourseName();
+                // 如果该课程在导入集合中已经存在或者在数据库中已存在，则记录重复
+                if (!importedCourses.add(courseName) || existingCourses.contains(courseName)) {//导入数据重复 和 数据库重复 都记录下来
+                    duplicateCourses.add(courseName);
+                }
+            }
+
+            // 2.4.3 如果当前用户有重复导入的课程，将错误信息记录下来
+            if (!duplicateCourses.isEmpty()) {
+                for (String dupCourse : duplicateCourses) {
+                    messages.add("学号:" + sysUser.getUserName()
+                            + " 姓名:" + sysUser.getNickName()
+                            + " 重复导入了课程: " + dupCourse);
+                }
+            }
+        });
+
+        // 3. 如果有错误信息，则拼接后抛出异常
+        if (!messages.isEmpty()) {
+            throw new ServiceException("以下用户的课程存在数据库当中重复导入课程:\n"+String.join(";\n", messages));
+        }
     }
 
     public  ScoresImportDto toScoresImportDtoForCountScoresImportDto(CountScoresImportDto dto) {
@@ -138,6 +292,9 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             }
             if (StrUtil.isBlank(dto.getScores())){
                 rowMessages.add("分数不能为空");
+            }else if (ScoresSrtType.fromScore(dto.getScores()) != null){
+                //反正 分数转换 不及格:45 及格:65 中:75 良:85 优:95
+                dto.setScores(ScoresSrtType.fromScore(dto.getScores()).getScore());
             }
             if (StrUtil.isBlank(dto.getCredits())){
                 rowMessages.add("学分不能为空");
