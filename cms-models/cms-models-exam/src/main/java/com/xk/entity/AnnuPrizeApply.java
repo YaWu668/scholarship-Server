@@ -4,7 +4,9 @@ package com.xk.entity;
 import java.io.Serializable;
 import java.util.Date;
 
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.annotation.*;
+import com.xk.pojo.RemarkDTO;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -46,7 +48,7 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     private Long collegeClassId;
 
    /**
-    * 年级表的id
+    * 专业的id
     */
     private Long majorId;
 
@@ -127,10 +129,25 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
      */
     private String remark;
 
+    @TableField(exist = false) // 该字段不直接映射数据库
+    private RemarkDTO remarkDTO;
+
    /**
     * 删除标志（0代表存在 1代表删除）
     */
    @TableLogic(value = "0", delval = "1")
    private String delFlag;
+
+    public RemarkDTO getRemarkDTO() {
+        if (remark != null) {
+            return JSONUtil.toBean(remark, RemarkDTO.class);
+        }
+        return new RemarkDTO();
+    }
+
+    public void setRemarkDTO(RemarkDTO remarkDTO) {
+        this.remarkDTO = remarkDTO;
+        this.remark = JSONUtil.toJsonStr(remarkDTO);
+    }
 }
 

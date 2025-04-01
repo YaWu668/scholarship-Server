@@ -19,7 +19,14 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 @ConfigurationProperties(prefix = "scholarship.config")
 public class ScholarshipConfig {
-
+    /**
+     * 德育分合格线 合格线 85分
+     */
+    private String moralEducationPoints;
+    /**
+     * 体测成绩 60
+     */
+    private String physicalTestScores;
 
     /**
      * 学院的获奖人数为在校生总人数的 20%
@@ -42,8 +49,22 @@ public class ScholarshipConfig {
      */
     private String accessit;
 
+
     @PostConstruct
     public void validateConfig() {
+
+        if(moralEducationPoints == null){
+            throw new ServiceException("奖学金配置项:scholarship.config.moralEducationPoints,德育分合格线不能为空，请检查 Nacos 配置，请联系管理员");
+        } else if (!isValidScore(moralEducationPoints)) {
+            throw new ServiceException("奖学金配置项:scholarship.config.moralEducationPoints,德育分合格线格式不正确，请检查 Nacos 配置，请联系管理员");
+        }
+        if(physicalTestScores == null){
+            throw new ServiceException("奖学金配置项:scholarship.config.physicalTestScores,体测成绩不能为空，请检查 Nacos 配置，请联系管理员");
+        } else if (!isValidScore(physicalTestScores)) {
+            throw new ServiceException("奖学金配置项:scholarship.config.physicalTestScores,体测成绩格式不正确，请检查 Nacos 配置，请联系管理员");
+        }
+
+
         if(collegeTotal == null){
             throw new ServiceException("奖学金配置项:scholarship.config.collegeTotal,学院获奖人数为校内总人数不能为空，请检查 Nacos 配置，请联系管理员");
         }else if(!isValidPercent(collegeTotal)){
@@ -73,6 +94,17 @@ public class ScholarshipConfig {
         }else if(!isValidPercent(accessit)){
             throw new ServiceException("奖学金配置项:scholarship.config.accessit,二等奖不超过同年级同专业学生获奖人数格式不正确，请检查 Nacos 配置，请联系管理员");
         }
+    }
+
+    private static final String SCORE_REGEX = "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$";
+
+    /**
+     * 正则表达式校验分数 0~100
+     * @param score
+     * @return true：验证成功，false：验证失败
+     */
+    public static boolean isValidScore(String score) {
+        return Pattern.matches(SCORE_REGEX, score);
     }
 
     /**

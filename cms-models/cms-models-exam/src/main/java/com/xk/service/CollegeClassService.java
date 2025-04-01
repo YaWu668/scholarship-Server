@@ -37,8 +37,18 @@ import java.util.List;
  * @since 2024-12-14 23:59:51
  */
 public interface CollegeClassService extends IService<CollegeClass> {
+    /**
+     * 根据节点id获取,当前节点的顶级节点
+     * @param nodeId 节点id
+     * @return
+     */
+    CollegeClass getTopLevelCollege(Long nodeId);
 
-
+    /**
+     * 传入班级id集合(其他的实际也可以),校验是不是同一个学院
+     * @param classIds
+     */
+    void validateSameCollege(List<Long> classIds);
     /**
      * 根据节点id和年度id获取,当前节点设置年度人数
      * @param nodeId 节点id
@@ -54,6 +64,12 @@ public interface CollegeClassService extends IService<CollegeClass> {
      */
     boolean isNodeBelongsToUser(Long nodeId);
 
+    /**
+     * 判断传入节点是不是属于当前用户,老师专业
+     * @ param nodeId 节点id
+     * @return true(是)/false(否)
+     */
+    boolean isNodeBelongsToTeacher(Long nodeId);
     /**
      * 判断传入节点是不是属于当前用户,学院人员判断专用
      * @param nodeId 节点id

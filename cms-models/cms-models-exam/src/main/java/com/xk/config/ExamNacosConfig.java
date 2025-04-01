@@ -20,6 +20,15 @@ import java.util.Map;
 public class ExamNacosConfig {
 
     /**
+     * 考试总分
+     */
+    private Long totalPoints;
+
+    /**
+     * 合格线，百分制
+     */
+    private Long passTotal;
+    /**
      * 字典数据服务
      */
     private final DictDataService  dictDataService;
@@ -35,15 +44,7 @@ public class ExamNacosConfig {
      */
     private Map<Long, Long> typeNums;
 
-    /**
-     * 考试总分
-     */
-    private Long totalPoints;
 
-    /**
-     * 合格线，百分制
-     */
-    private Long passTotal;
 
     /**
      * 每个题型的分数占比，keyuestaionType(题型编号1-3):分数占比(百分制 40等于 40%)

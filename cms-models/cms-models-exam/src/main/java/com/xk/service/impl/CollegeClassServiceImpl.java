@@ -140,6 +140,66 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * 申请表的视图有成就排名
      */
     private final AnnuPrizeApplyRankService annuPrizeApplyRankService;
+
+    @Override
+    public CollegeClass getTopLevelCollege(Long nodeId) {
+        CollegeClass node = this.getById(nodeId);
+        if(node == null){
+            throw new ServiceException("当前节点不存在");
+        } else if (NodeType.COLLEGE == NodeType.fromCode(node.getType())) {
+            return node;
+        }
+        return baseMapper.getTopLevelCollege(nodeId);
+    }
+
+    /**
+     * 判断传入的班级节点 ID 是否属于同一个学院
+     *
+     * @param classIds 班级 ID 集合
+     */
+    @Override
+    public void validateSameCollege(List<Long> classIds) {
+        if (CollUtil.isEmpty(classIds)) {
+            throw new ServiceException("班级 ID 集合不能为空");
+        }
+
+        // 查询班级节点的学院 ID
+        Set<String> collegeNames = classIds.stream()
+                .map(this::findCollegeNameByClassId)
+                .collect(Collectors.toSet());
+
+        // 判断是否所有班级都属于同一个学院
+        if (collegeNames.size() > 1) {
+            throw new ServiceException("班级 ID " + classIds + " 不属于同一个学院: " + collegeNames);
+        }
+    }
+
+    /**
+     * 递归查找班级节点所属的学院名称
+     *
+     * @param classId 班级 ID
+     * @return 学院名称
+     */
+    private String findCollegeNameByClassId(Long classId) {
+        CollegeClass node = baseMapper.selectById(classId);
+        CollegeClass nodeTmpe = node;
+        if (node == null) {
+            throw new ServiceException("班级 ID " + classId + " 不存在");
+        }
+
+        // 递归向上查找，直到找到学院节点
+        while (node != null
+                && !(NodeType.COLLEGE == NodeType.fromCode(node.getType()))) {
+            node = baseMapper.selectById(node.getParentId());
+        }
+
+        if (node == null) {
+            throw new ServiceException("班级:" + nodeTmpe.getCollegeName() + ",无法找到对应的学院");
+        }
+        return node.getCollegeName();
+    }
+
+
     @Transactional
     @Override
     public int deleteNode(Long nodeId) {
@@ -887,6 +947,16 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         // 检查节点是否存在于任一集合中
         return instituteNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId)) ||
                 teacherNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId));
+    }
+    public boolean isNodeBelongsToTeacher(Long nodeId){
+        if (hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)){
+            return true;
+        }
+        //用户id
+        Long userId = SecurityUtils.getUserId();
+        // 获取学院路径所有节点
+        List<CollegeClass> instituteNodes = baseMapper.getInstituteLinkNodeByUserId(userId);
+        return instituteNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId));
     }
 
     @Override

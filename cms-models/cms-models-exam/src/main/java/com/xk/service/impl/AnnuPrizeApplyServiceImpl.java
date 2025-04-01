@@ -7,13 +7,16 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
+import com.cms.common.security.utils.SecurityUtils;
 import com.cms.system.api.domain.pojo.SysUser;
+import com.xk.config.ExamNacosConfig;
+import com.xk.config.ScholarshipConfig;
 import com.xk.entity.*;
-import com.xk.enums.ApplyStatus;
-import com.xk.enums.BaseGrades;
-import com.xk.enums.ScoresSrtType;
+import com.xk.enums.*;
 import com.xk.mapper.AnnuPrizeApplyMapper;
+import com.xk.pojo.RemarkDTO;
 import com.xk.pojo.dto.ApplyUpdateInfo;
+import com.xk.pojo.dto.BatchAuditDto;
 import com.xk.pojo.dto.CountScoresImportDto;
 import com.xk.pojo.dto.ScoresImportDto;
 import com.xk.service.*;
@@ -28,6 +31,7 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -65,6 +69,547 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
     @Lazy
     @Autowired
     private  CollegeClassService collegeClassService;
+    /**
+     * 年度人数表服务
+     */
+    @Lazy
+    @Autowired
+    private AnnuHeadCountService annuHeadCountService;
+    /**
+     * 奖学金配置
+     */
+    private final ScholarshipConfig scholarshipConfig;
+    /**
+     * 学生手册配置类
+     */
+    private final ExamNacosConfig examNacosConfig;
+
+    @Override
+    public boolean batchAudit(BatchAuditDto dto) {
+        //1.校验申请表全部都存在,申请表都是相同年度,并且相同學院
+        List<AnnuPrizeApply> applyList = checkExistAndTheStatusIsConsistent(dto);
+        //2.获取当前状态
+        String status = applyList.get(0).getStatus();
+        ApplyStatus applyStatus = ApplyStatus.fromCode(status);
+        //3.获取年度
+        Long annuPrizeId = applyList.get(0).getAnnuPrizeId();
+        AnnuPrize annuPrize = annuPrizeService.getById(annuPrizeId);
+        if(annuPrize == null){
+            throw new ServiceException("当前评奖年度不存在或已过期,数据不正常请联系管理员");
+        }
+        //4.获取年度人数表
+        //4.1获取专业节点 和 学院节点
+        CollegeClass parentNode = collegeClassService.getTopLevelCollege(applyList.get(0).getCollegeClassId());
+//        CollegeClass majorNode = collegeClassService.getById(applyList.get(0).getMajorId());
+        //年度一样,学院一样,但是专业节点id不一样
+        List<CollegeClass> majorNodeList = collegeClassService.lambdaQuery()
+                .in(CollegeClass::getCollegeClassId, applyList.stream().map(AnnuPrizeApply::getCollegeClassId)
+                .distinct()
+                .collect(Collectors.toList()))
+                .list();
+
+        //转为Map key:专业id value:专业节点
+        Map<Long, CollegeClass> majorNodeMap = majorNodeList.stream()
+                .collect(Collectors.toMap(CollegeClass::getCollegeClassId, v -> v));
+
+
+        if(parentNode == null || majorNodeList == null || CollUtil.isEmpty(majorNodeList)){
+            throw new ServiceException("当前申请数据有误,请联系管理员");
+        }else if( NodeType.COLLEGE != NodeType.fromCode(parentNode.getType()) ||
+                majorNodeList.stream().anyMatch(node -> NodeType.MAJOR != NodeType.fromCode(node.getType()))  ) {
+            throw new ServiceException("当前申请数据有误,请联系管理员,节点类型有错误");
+        }
+
+        //4.2获取年度人数表
+        //学院的年度人数表
+        AnnuHeadCount parentNodeHeadCount = annuHeadCountService.lambdaQuery() // 学院的年度人数
+                .eq(AnnuHeadCount::getCountType, NodeType.MAJOR.getCode())  //学院节点类型
+                .eq(AnnuHeadCount::getCollegeClassId, parentNode.getCollegeClassId()) //学院节点id
+                .eq(AnnuHeadCount::getAnnuPrizeId, annuPrizeId) //年度id
+                .one();
+        //专业集合的年度人数表
+        List<AnnuHeadCount> majorNodeHeadCountList  = annuHeadCountService.lambdaQuery() // 专业的年度人数
+                .eq(AnnuHeadCount::getCountType, parentNode.getType())  //专业节点类型
+                .in(AnnuHeadCount::getCollegeClassId, majorNodeList.stream()
+                        .map(CollegeClass::getCollegeClassId)
+                        .distinct()
+                        .collect(Collectors.toList())) //专业节点id集合
+                .eq(AnnuHeadCount::getAnnuPrizeId, annuPrizeId) //年度id
+                .list();
+        //转为 mp: key:专业id value:专业的年度人数表
+        Map<Long, AnnuHeadCount> majorNodeHeadCountMap = majorNodeHeadCountList.stream()
+                                                            .collect(Collectors.toMap(AnnuHeadCount::getCollegeClassId, v -> v));
+
+
+        //5.申请表进行根据专业分组 ,map key:专业id value:专业下的申请表集合
+        Map<Long, List<AnnuPrizeApply>> applyMap = applyList.stream().collect(Collectors.groupingBy(AnnuPrizeApply::getMajorId));
+
+
+        //1.状态流程
+        if (applyStatus == ApplyStatus.APPLIED){ //权限:绑定老师,人数判断
+            updateApplied(dto, applyMap, majorNodeHeadCountMap, majorNodeMap, parentNodeHeadCount, parentNode,applyList);
+        }else if( applyStatus == ApplyStatus.APPROVED){ //权限:绑定学院,人数判断
+            updateApproved(dto, applyList, applyMap, majorNodeHeadCountMap, majorNodeMap, parentNodeHeadCount, parentNode);
+        }else if( applyStatus == ApplyStatus.COLLEGE_REVIEW){//权限:管理员,人数判断
+            updateCollegeReview(dto, applyMap, majorNodeHeadCountMap, majorNodeMap, parentNodeHeadCount, parentNode);
+        }else if(applyStatus == ApplyStatus.SCHOOL){// 权限:绑定学院
+            updateSchool(dto, applyList, applyMap);
+        }else if(applyStatus == ApplyStatus.COLLEGE_REJECTED){//权限:绑定辅导员,人数判断
+            updateApplied(dto, applyMap, majorNodeHeadCountMap, majorNodeMap, parentNodeHeadCount, parentNode,applyList);
+        }else if(applyStatus == ApplyStatus.REJECTED){//权限:辅导员
+            updateRejected(dto, applyList, applyMap);
+        }else {
+            throw new ServiceException("当中其他不能进行继续操作,当前状态是:"+ applyStatus.getDescription());
+        }
+        return true;
+    }
+
+    /**
+     * 状态 切换 状态0 -> 状态1
+     * @param dto 请求参
+     * @param applyList 申请表集合
+     * @param applyMap 申请表map key:专业id value:专业下的申请表集合
+     */
+    private void updateRejected(BatchAuditDto dto, List<AnnuPrizeApply> applyList, Map<Long, List<AnnuPrizeApply>> applyMap) {
+        //1.权限校验,批量操作节点,当前用户是否有老师的权限
+        checkTeacherNodePermissions(applyList);
+
+        //2.遍历申请表map集合,需要一个一个专业的来操作
+        applyMap.forEach((majorId, list) -> { // 辅导员进行转换为待申请状态
+            //1.校验备注
+            dto.checkRemark();
+            //3.批量更新申请表状态
+            list.forEach(e->{
+                //1.更新状态
+                e.setStatus(ApplyStatus.NOT_APPLIED.getCode());
+                //2.更新拒绝备注
+                RemarkDTO remarkDTO = new RemarkDTO();
+                remarkDTO.setCollege(dto.getRemarks());
+                e.setRemarkDTO(remarkDTO);
+            });
+            if(!this.updateBatchById(list)){
+                throw new ServiceException("更新申请表状态失败");
+            }
+        });
+    }
+
+    /**
+     * 学校审核 状态-2 到 状态-1 (只有一个推荐)
+     * @param dto 请求参数
+     * @param applyList  申请表集合
+     * @param applyMap 表集合map key:专业id value:专业下的申请表集合
+     */
+    private void updateSchool(BatchAuditDto dto, List<AnnuPrizeApply> applyList, Map<Long, List<AnnuPrizeApply>> applyMap) {
+        //1.校验权限,批量操作节点,当前用户是否有学院的权限
+        checkCollegeNodePermissions(applyList);
+        //2.遍历申请表map集合,需要一个一个专业的来操作
+        applyMap.forEach((majorId, list) -> { //学院推荐给辅导员,不需要人数校验
+            //1.校验备注
+            dto.checkRemark();
+            //3.批量更新申请表状态
+            list.forEach(e->{
+                //1.更新状态
+                e.setStatus(ApplyStatus.COLLEGE_REJECTED.getCode());
+                //2.更新拒绝备注
+                RemarkDTO remarkDTO = new RemarkDTO();
+                remarkDTO.setCollege(dto.getRemarks());
+                e.setRemarkDTO(remarkDTO);
+            });
+            if(!this.updateBatchById(list)){
+                throw new ServiceException("更新申请表状态失败");
+            }
+        });
+    }
+
+    /**
+     * 批量审核 状态4 -> 状态5 或者 状态4 -> 状态-2
+     * @param dto 请求参数
+     * @param applyMap map key:专业id value:专业下的申请表集合
+     * @param majorNodeHeadCountMap map key:专业id value:专业下的年度人数表
+     * @param majorNodeMap key:专业id value:专业节点
+     * @param parentNodeHeadCount 学院节点的年度人数表
+     * @param parentNode 学院节点
+     */
+    private void updateCollegeReview(BatchAuditDto dto, Map<Long, List<AnnuPrizeApply>> applyMap, Map<Long, AnnuHeadCount> majorNodeHeadCountMap, Map<Long, CollegeClass> majorNodeMap, AnnuHeadCount parentNodeHeadCount, CollegeClass parentNode) {
+        //1.校验权限当前操作需要管理员才可以
+        if(!collegeClassService.hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)){
+            throw new ServiceException("当前操作需要管理员(校级)权限");
+        }
+
+        //2.遍历申请表map集合,需要一个一个专业的来操作
+        applyMap.forEach((majorId, list) -> {
+            // 获取专业节点的年度人数表
+            AnnuHeadCount majorNodeHeadCount = majorNodeHeadCountMap.get(majorId);
+
+            //2.1.进行通过操作需要判断人数, PS:进行到这里他们已经占用名额了,这里校验只是为了防止名额超出,只要超出,所有同意路径全部不可以操作
+            if(dto.getStatus()) {
+                //2.1.1  专业和学院名额 是否超出
+                checkMajorAndCollegeQuota(majorNodeMap, parentNodeHeadCount, parentNode, majorId, majorNodeHeadCount);
+
+                //3.判断是否符合条件
+                checkApplyQualified(list);
+
+                //PS:这里不需要修改年度人数表,因为已经占用名额了,这里只需要修改申请表状态即可
+
+                //4.批量更新申请表状态
+                list.forEach(e->e.setStatus(ApplyStatus.APPLICATION_SUCCESS.getCode()));
+                if(!this.updateBatchById(list)){
+                    throw new ServiceException("更新申请表状态失败");
+                }
+            }else {//拒绝需要修改年度人数表
+                //1.更新专业和学院名额 进行减少更新,状态4 到 状态-2 所有需要减少名额
+                updateAnnuHeadCountReducemQuota(majorNodeMap, parentNodeHeadCount, parentNode, majorId, list, majorNodeHeadCount);
+                //校验备注
+                dto.checkRemark();
+                //2.批量更新申请表状态
+                list.forEach(e->{
+                    //1.更新状态
+                    e.setStatus(ApplyStatus.SCHOOL.getCode());
+                    //2.更新拒绝备注
+                    RemarkDTO remarkDTO = new RemarkDTO();
+                    remarkDTO.setCollege(dto.getRemarks());
+                    e.setRemarkDTO(remarkDTO);
+                });
+                if(!this.updateBatchById(list)){
+                    throw new ServiceException("更新申请表状态失败");
+                }
+            }
+
+        });
+    }
+
+    /**
+     * 批量审核 状态3 -> 状态4 或者 状态3 -> 状态-1
+     * @param dto 请求参数
+     * @param applyList 申请表集合
+     * @param applyMap map key:专业id value:专业下的申请表集合
+     * @param majorNodeHeadCountMap map key:专业id value:专业下的年度人数表
+     * @param majorNodeMap key:专业id value:专业节点
+     * @param parentNodeHeadCount 学院节点的年度人数表
+     * @param parentNode 学院节点
+     */
+    private void updateApproved(BatchAuditDto dto, List<AnnuPrizeApply> applyList, Map<Long, List<AnnuPrizeApply>> applyMap, Map<Long, AnnuHeadCount> majorNodeHeadCountMap, Map<Long, CollegeClass> majorNodeMap, AnnuHeadCount parentNodeHeadCount, CollegeClass parentNode) {
+        //1.校验权限,批量操作节点,当前用户是否有学院的权限
+        checkCollegeNodePermissions(applyList);
+
+        //2.遍历申请表map集合,需要一个一个专业的来操作
+        applyMap.forEach((majorId, list) -> {
+            // 获取专业节点的年度人数表
+            AnnuHeadCount majorNodeHeadCount = majorNodeHeadCountMap.get(majorId);
+
+            //2.1.进行通过操作需要判断人数, PS:进行到这里他们已经占用名额了,这里校验只是为了防止名额超出,只要超出,所有同意路径全部不可以操作
+            if(dto.getStatus()) {
+                //1.校验 专业和学院名额 是否超出
+                checkMajorAndCollegeQuota(majorNodeMap, parentNodeHeadCount, parentNode, majorId, majorNodeHeadCount);
+
+                //3.判断是否符合条件
+                checkApplyQualified(list);
+
+                //PS:这里不需要修改年度人数表,因为已经占用名额了,这里只需要修改申请表状态即可
+
+                //4.批量更新申请表状态
+                list.forEach(e->e.setStatus(ApplyStatus.COLLEGE_REVIEW.getCode()));
+                if(!this.updateBatchById(list)){
+                    throw new ServiceException("更新申请表状态失败");
+                }
+            }else {//拒绝需要修改年度人数表
+                //1.更新专业和学院名额 进行减少更新,状态3 到 状态-1 所有需要减少名额
+                updateAnnuHeadCountReducemQuota(majorNodeMap, parentNodeHeadCount, parentNode, majorId, list, majorNodeHeadCount);
+                //2.校验备注
+                dto.checkRemark();
+
+                //3.批量更新申请表状态
+
+                list.forEach(e->{
+                    //1.更新状态
+                    e.setStatus(ApplyStatus.COLLEGE_REJECTED.getCode());
+                    //2.更新拒绝备注
+                    RemarkDTO remarkDTO = new RemarkDTO();
+                    remarkDTO.setCollege(dto.getRemarks());
+                    e.setRemarkDTO(remarkDTO);
+                });
+                if(!this.updateBatchById(list)){
+                    throw new ServiceException("更新申请表状态失败");
+                }
+
+            }
+        });
+    }
+
+    private void updateAnnuHeadCountReducemQuota(Map<Long, CollegeClass> majorNodeMap, AnnuHeadCount parentNodeHeadCount, CollegeClass parentNode, Long majorId, List<AnnuPrizeApply> list, AnnuHeadCount majorNodeHeadCount) {
+        //1.先删除专业的年度人数表的已使用名额
+        int useWinningTotal = Integer.parseInt(majorNodeHeadCount.getUseWinningTotal()); // 已使用名额
+        int size = list.size();
+        int newUseWinningTotal = useWinningTotal - size;
+        majorNodeHeadCount.setUseWinningTotal(String.valueOf(newUseWinningTotal));
+        if(!annuHeadCountService.updateById(majorNodeHeadCount)){
+            throw new ServiceException("专业:"+ majorNodeMap.get(majorId).getCollegeName()+"已使用名额修改失败");
+        }
+        //2.再删除学院年度表
+        int useTotal = Integer.parseInt(parentNodeHeadCount.getUseWinningTotal()); // 学院已使用名额
+        int newUseTotal = useTotal - size;
+        parentNodeHeadCount.setUseWinningTotal(String.valueOf(newUseTotal));
+        if(!annuHeadCountService.updateById(parentNodeHeadCount)){
+            throw new ServiceException("学院:"+ parentNode.getCollegeName()+"已使用名额修改失败");
+        }
+    }
+
+    /**
+     * 检查专业和学院名额<br>
+     * 专业人数不能超  (人工设定名额)>总获奖人数使用数量(已使用名额)<br>
+     * 学院人不能操作  计算名额 > 总获奖人数使用数量(已使用名额)
+     *
+     * @param majorNodeMap 专业节点 map key:majorId  value:专业节点
+     * @param parentNodeHeadCount 学院年度人数
+     * @param parentNode 学院节点
+     * @param majorId 专业id
+     * @param majorNodeHeadCount 专业节点的年度人数表
+     */
+    private  void checkMajorAndCollegeQuota(Map<Long, CollegeClass> majorNodeMap,
+                                            AnnuHeadCount parentNodeHeadCount,
+                                            CollegeClass parentNode,
+                                            Long majorId,
+                                            AnnuHeadCount majorNodeHeadCount) {
+        //2.1.1专业人数不能超  (人工设定名额)>总获奖人数使用数量(已使用名额)
+        int useWinningTotal = Integer.parseInt(majorNodeHeadCount.getUseWinningTotal()); // 已使用名额
+        int winningTotal = Integer.parseInt(majorNodeHeadCount.getWinningTotal()); // 人工名额
+        if(winningTotal <= useWinningTotal){
+            throw new ServiceException("当前专业:"+ majorNodeMap.get(majorId).getCollegeName()+"; 已经没有名额了");
+        }
+        //2.1.2学院人不能操作  计算名额 > 总获奖人数使用数量(已使用名额)
+        int useTotal = Integer.parseInt(parentNodeHeadCount.getUseWinningTotal()); // 学院已使用名额
+        int total = Integer.parseInt(parentNodeHeadCount.getCountWinningTotal()); // 学院总名额
+        if (total <= useTotal) {
+            throw new ServiceException("当前学院:" + parentNode.getCollegeName() + "; 已经没有名额了");
+        }
+    }
+
+    /**
+     * 审核学生审核状态 状态2 ->状态3 或者 状态2-> 状态0<br>
+     * 同时和 状态-1 -> 状态3 或者 状态-1 -> 状态0 情况都一样的
+     * @param dto 请求参数
+     * @param applyMap  key:专业id value:专业下的申请表集合
+     * @param majorNodeHeadCountMap key:专业id value:专业节点的年度人数表
+     * @param majorNodeMap key:专业id value:专业节点
+     * @param parentNodeHeadCount key:学院id value:学院节点的年度人数表
+     * @param parentNode key:学院id value:学院节点
+     * @param applyList 需要审核的申请表集合
+     */
+    private void updateApplied(BatchAuditDto dto,
+                               Map<Long, List<AnnuPrizeApply>> applyMap,
+                               Map<Long, AnnuHeadCount> majorNodeHeadCountMap,
+                               Map<Long, CollegeClass> majorNodeMap,
+                               AnnuHeadCount parentNodeHeadCount,
+                               CollegeClass parentNode,
+                               List<AnnuPrizeApply> applyList) {
+        //1.权限校验,批量操作节点,当前用户是否有老师的权限
+        checkTeacherNodePermissions( applyList);
+        //2.遍历申请表map集合,需要一个一个专业的来操作
+        applyMap.forEach((majorId, list) -> {
+            // 获取专业节点的年度人数表
+            AnnuHeadCount majorNodeHeadCount = majorNodeHeadCountMap.get(majorId);
+
+            //2.1.进行通过操作需要判断人数
+            if(dto.getStatus()){
+                //2.1.1专业人数不能超  (人工设定名额)>总获奖人数使用数量(已使用名额)
+                int useWinningTotal = Integer.parseInt(majorNodeHeadCount.getUseWinningTotal()); // 已使用名额
+                int winningTotal = Integer.parseInt(majorNodeHeadCount.getWinningTotal()); // 人工名额
+                if(winningTotal <= useWinningTotal){
+                    throw new ServiceException("当前专业:"+ majorNodeMap.get(majorId).getCollegeName()+"; 已经没有名额了");
+                }
+                //2.1.2学院人不能操作  计算名额 > 总获奖人数使用数量(已使用名额)
+                int useTotal = Integer.parseInt(parentNodeHeadCount.getUseWinningTotal()); // 学院已使用名额
+                int total = Integer.parseInt(parentNodeHeadCount.getCountWinningTotal()); // 学院总名额
+                if (total <= useTotal) {
+                    throw new ServiceException("当前学院:" + parentNode.getCollegeName() + "; 已经没有名额了");
+                }
+
+                //2.1.3再判断 批量审核后人数是否会超出
+                int newUseWinningTotal= useWinningTotal + list.size();//专业新的已使用名额
+                int newUseTotal = useTotal + list.size(); // 学院新的已使用名额
+                //先对比专业人数
+                if(winningTotal<=newUseWinningTotal){
+                    throw new ServiceException("当前专业:"+ majorNodeMap.get(majorId).getCollegeName()+"名额为:"+winningTotal+",进行审核通过名额为:"+newUseWinningTotal+"已经超出名额上限");
+                }
+                //再对比学院人数
+                if(total<=newUseTotal){
+                    throw new ServiceException("当前学院:"+ parentNode.getCollegeName()+"名额为:"+total+",进行审核通过名额为:"+newUseTotal+"已经超出名额上限");
+                }
+
+                //3.判断是否符合条件
+                checkApplyQualified(list);
+
+                //4.给专业和学院人员表进行 使用名额修改
+
+                majorNodeHeadCount.setUseWinningTotal(String.valueOf(newUseWinningTotal));//专业已使用名额
+                parentNodeHeadCount.setUseWinningTotal(String.valueOf(newUseTotal));
+
+                if(!annuHeadCountService.updateById(majorNodeHeadCount)){
+                    throw new ServiceException("专业:"+ majorNodeMap.get(majorId).getCollegeName()+"已使用名额修改失败");
+                }
+                if(!annuHeadCountService.updateById(parentNodeHeadCount)){
+                    throw new ServiceException("学院:"+ parentNode.getCollegeName()+"已使用名额修改失败");
+                }
+
+                //5.批量更新申请表状态
+                list.forEach(e->e.setStatus(ApplyStatus.APPROVED.getCode()));
+                if(!this.updateBatchById(list)){
+                    throw new ServiceException("更新申请表状态失败");
+                }
+            }else {
+                //校验备注
+                dto.checkRemark();
+                list.forEach(e->{
+                    //1.更新状态
+                    e.setStatus(ApplyStatus.REJECTED.getCode());
+                    //2.更新拒绝备注
+                    RemarkDTO remarkDTO = new RemarkDTO();
+                    remarkDTO.setTeacher(dto.getRemarks());
+                    e.setRemarkDTO(remarkDTO);
+                });
+                if(!this.updateBatchById(list)){
+                    throw new ServiceException("更新申请表状态失败");
+                }
+            }
+        });
+    }
+
+
+    /**
+     * 检查奖学金申请是否合格
+     * @param list 奖学金申请列表
+     */
+    public void checkApplyQualified(List<AnnuPrizeApply> list) {
+        List<String> errorMessages = new ArrayList<>();
+
+        // 遍历每个申请记录
+        for (AnnuPrizeApply apply : list) {
+            // 通过一个方法获取用户信息（学号和姓名），实际可通过Service或DAO获取SysUser对象
+            SysUser user = sysUserService.getById(apply.getStudnetUserId());
+            List<String> errorDetails = new ArrayList<>();
+
+            // 德育分判断：通过热更新配置获得合格线，使用BigDecimal设置精度到小数点后两位
+            BigDecimal configMoral = new BigDecimal(scholarshipConfig.getMoralEducationPoints());
+            BigDecimal studentMoral = new BigDecimal(apply.getMoralEducationPoints()).setScale(2, RoundingMode.HALF_UP);
+            if (studentMoral.compareTo(configMoral) < 0) {
+                errorDetails.add(ErrorType.LOW_MORAL.getMessage());
+            }
+
+            // 体测成绩判断
+            BigDecimal configPhysical = new BigDecimal(scholarshipConfig.getPhysicalTestScores());
+            BigDecimal studentPhysical = new BigDecimal(apply.getPhysicalTestScores()).setScale(2, RoundingMode.HALF_UP);
+            if (studentPhysical.compareTo(configPhysical) < 0) {
+                errorDetails.add(ErrorType.LOW_PHYSICAL.getMessage());
+            }
+
+            // 学生手册分数判断，配置中passTotal表示合格分数线（例如90分）
+            BigDecimal passTotal = new BigDecimal(examNacosConfig.getPassTotal());
+            BigDecimal studentManual = new BigDecimal(apply.getTotalPoints()).setScale(2, RoundingMode.HALF_UP);
+            if (studentManual.compareTo(passTotal) < 0) {
+                errorDetails.add(ErrorType.LOW_MANUAL.getMessage());
+            }
+
+            // 检查是否挂科
+            if (!"N".equalsIgnoreCase(apply.getIsFail())) {
+                errorDetails.add(ErrorType.FAIL.getMessage());
+            }
+
+            // 检查是否有违规
+            if (!"N".equalsIgnoreCase(apply.getIsDisciplinary())) {
+                errorDetails.add(ErrorType.DISCIPLINARY.getMessage());
+            }
+
+            // 如果该记录存在不合格项，则记录错误信息
+            if (!errorDetails.isEmpty()) {
+                String err = String.format("学号:%s, 姓名:%s 不合格项: %s",
+                        user.getUserName(), user.getNickName(), String.join(", ", errorDetails));
+                errorMessages.add(err);
+            }
+        }
+
+        // 如果存在任何不合格的申请，则统一抛出 ServiceException，异常中包含所有不合格学生的详细信息
+        if (!errorMessages.isEmpty()) {
+            // 异常信息中可以说明具体哪些地方不合格
+            throw new ServiceException("审核不通过: " + errorMessages);
+        }
+    }
+
+
+
+    /**
+     * 校验学院节点权限
+     * @param applyList 需要判断审核进行权限校验申请表
+     */
+    private void checkCollegeNodePermissions(List<AnnuPrizeApply> applyList){
+        //没有权限的节点
+        List<Long> noPermissionsIds = new ArrayList<>();
+
+
+        applyList.forEach(e->{
+            if(!collegeClassService.isNodeBelongsToCollegeUser(e.getCollegeClassId())){
+                noPermissionsIds.add(e.getCollegeClassId());
+            }
+        });
+
+        if(CollUtil.isNotEmpty(noPermissionsIds)){
+            List<CollegeClass> classList = collegeClassService.listByIds(noPermissionsIds);
+
+            throw new ServiceException("当前用户没有权限操作以下节点:"+classList.stream().map(CollegeClass::getCollegeName).collect(Collectors.joining(",")));
+        }
+    };
+
+    /**
+     * 校验老师的权限
+     * @param applyList 需要判断审核进行权限校验申请表
+     */
+    private void checkTeacherNodePermissions(List<AnnuPrizeApply> applyList) {
+        //没有权限的节点
+        List<Long> noPermissionsIds = new ArrayList<>();
+
+
+        applyList.forEach(e->{
+            if(!collegeClassService.isNodeBelongsToTeacher(e.getCollegeClassId())){
+                noPermissionsIds.add(e.getCollegeClassId());
+            }
+        });
+
+        if(CollUtil.isNotEmpty(noPermissionsIds)){
+            List<CollegeClass> classList = collegeClassService.listByIds(noPermissionsIds);
+
+            throw new ServiceException("当前用户没有权限操作以下节点:"+classList.stream().map(CollegeClass::getCollegeName).collect(Collectors.joining(",")));
+        }
+    }
+
+
+    /**
+     * 校验申请表状态是否一致
+     * @param dto
+     */
+    private List<AnnuPrizeApply> checkExistAndTheStatusIsConsistent(BatchAuditDto dto) {
+        List<AnnuPrizeApply> applyList = this.lambdaQuery()
+                .in(AnnuPrizeApply::getAnnuPrizeApplyId, dto.getIds())
+                .list();
+        if(dto.getIds().size() != applyList.size()){
+            throw new ServiceException("选择的申请表有的不存在,传入数量为:"+ dto.getIds().size()+",实际数量为:"+applyList.size());
+        }
+        //2.限制申请表状态统一,批量操作只能状态全部一致才可以批量操作
+        if(applyList.stream().map(AnnuPrizeApply::getStatus).collect(Collectors.toSet()).size() != 1){
+            throw new ServiceException("选择的申请表状态不一致,请选择状态全部一致申请表进行批量操作");
+        }
+        //3.并且所有申请表都是相同年度
+        if(applyList.stream().map(AnnuPrizeApply::getAnnuPrizeId).collect(Collectors.toSet()).size() != 1){
+            throw new ServiceException("选择的申请表不是同一个年度,请选择同一个年度的申请进行批量操作");
+        }
+
+        //4.权限校验只能一个学一个学院来
+        collegeClassService
+                .validateSameCollege(
+                        applyList.stream()
+                                .map(e->e.getCollegeClassId())
+                                .distinct()
+                                .collect(Collectors.toList()));
+        return applyList;
+    }
 
     @Override
     public List<CountScoresImportDto> checkBatchImportScore(MultipartFile file, Long annuPrizeId) {

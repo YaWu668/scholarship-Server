@@ -5,6 +5,7 @@ import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
 import com.xk.pojo.dto.*;
 import com.xk.service.AnnuHeadCountService;
+import com.xk.service.AnnuPrizeApplyService;
 import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,21 @@ public class ScholarshipAdminController {
      * 年度人数表
      */
     private final AnnuHeadCountService annuHeadCountService;
+    /**
+     * 奖学金申请表服务
+     */
+    private final AnnuPrizeApplyService annuPrizeApplyService;
+
+
+    /**
+     * 根据id集合批量审核奖学金表
+     */
+    @PutMapping("/batchAudit")
+    @Log(title = "批量审核奖学金表", businessType = BusinessType.UPDATE)
+    public Response<?> batchAudit(@Valid @RequestBody BatchAuditDto dto) {
+        return annuPrizeApplyService.batchAudit(dto) ? Response.success("修改成功") : Response.error("修改失败");
+    }
+
 
     /**
      * 创建评奖年度,过程会  0.创建评奖年,正常参数校验  1.创建年度人数表  2.创建年度人数表,根据选择年级进行创建,从专业进行一级到学院  3.创建申请表
@@ -89,4 +105,6 @@ public class ScholarshipAdminController {
     public Response<?> updateNodeYearlyNumber(@Valid @RequestBody UpdateNodeYearlyNumber request) {
         return collegeClassService.updateNodeYearlyNumber(request) ? Response.success("修改成功") : Response.error("修改失败");
     }
+
+
 }

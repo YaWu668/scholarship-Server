@@ -14,7 +14,7 @@ public enum ScoresSrtType {
     excellent("85","良"),
     good("75","中"),
     pass("65","及格"),
-    fail("45","不及格");
+    fail("40","不及格");
 
     private final String score;
     private final String description;

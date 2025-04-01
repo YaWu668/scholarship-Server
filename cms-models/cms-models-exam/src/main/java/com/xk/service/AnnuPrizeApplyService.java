@@ -3,6 +3,7 @@ package com.xk.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.entity.AnnuPrizeApply;
 import com.xk.enums.BaseGrades;
+import com.xk.pojo.dto.BatchAuditDto;
 import com.xk.pojo.dto.CountScoresImportDto;
 import com.xk.pojo.dto.ScoresImportDto;
 import org.springframework.web.multipart.MultipartFile;
@@ -19,6 +20,12 @@ import java.util.List;
  * @since 2025-03-15 13:35:48
  */
 public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
+    /**
+     * 批量审核奖学金申请表
+     * @param dto
+     * @return
+     */
+    boolean batchAudit( BatchAuditDto dto);
     /**
      * 根据评奖年度id导入课程成绩(会动态计算学分积)
      * @param file 文件
@@ -65,6 +72,7 @@ public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
      * @return
      */
     boolean getBaseScoreImportTemplate(HttpServletResponse response);
+
 
 
 }

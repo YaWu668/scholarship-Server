@@ -17,10 +17,9 @@ public enum ApplyStatus {
     REJECTED("0", "驳回"),
     NOT_APPLIED("1", "未申请"),
     APPLIED("2", "已申请"),
-    APPROVED("3", "通过"),
-    COLLEGE_REVIEW("4", "学院审核"),
-    SCHOOL_REVIEW("5", "学校审核"),
-    APPLICATION_SUCCESS("6", "申请成功");
+    APPROVED("3", "辅导员通过"),
+    COLLEGE_REVIEW("4", "学院符合通过"),
+    APPLICATION_SUCCESS("5", "完成审核");
 
     private final String code;
     private final String description;

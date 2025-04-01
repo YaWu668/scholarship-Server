@@ -22,6 +22,27 @@ import java.util.List;
  */
 public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
 
+
+    /**
+     * 获取某个节点的顶级父节点（学院）
+     *
+     * @param nodeId 传入的节点 ID
+     * @return 学院节点信息
+     */
+    @Select("   WITH RECURSIVE college_hierarchy AS (\n" +
+            "            SELECT college_class_id, parent_id, college_name, type\n" +
+            "            FROM t_college_class\n" +
+            "            WHERE college_class_id = #{nodeId}\n" +
+            "            UNION ALL\n" +
+            "            SELECT c.college_class_id, c.parent_id, c.college_name, c.type\n" +
+            "            FROM t_college_class c\n" +
+            "            INNER JOIN college_hierarchy ch ON c.college_class_id = ch.parent_id\n" +
+            "        )\n" +
+            "        SELECT college_class_id, college_name \n" +
+            "        FROM college_hierarchy\n" +
+            "        WHERE type = 'C'")
+    CollegeClass getTopLevelCollege(@Param("nodeId") Long nodeId);
+
     /**
      * 无分页查询学校结构查询用户
      * @param userName
