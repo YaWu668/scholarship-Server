@@ -143,8 +143,8 @@ public class SchoolController extends BaseController {
      */
     @GetMapping("/getAwardsNumberNode")
     @Log(title = "获取评奖人数node节点", businessType = BusinessType.OTHER)
-    public Response<List<TreeNode>> getAwardsNumberNode(){
-        return Response.success(collegeClassService.getAwardsNumberNode());
+    public Response<List<TreeNode>> getAwardsNumberNode(Long annuPrizeId){
+        return Response.success(collegeClassService.getAwardsNumberNode(annuPrizeId));
     }
 
     /**
@@ -215,7 +215,7 @@ public class SchoolController extends BaseController {
     }
 
     /**
-     * 获取课程成绩批量导入的模板(会动态计算学分积和判断是否挂科)
+     * 获取课程成绩批量导入的模板(会动态计算学分积和判断是否挂科) (只有正考和计算学分积,才会影响学分积其他都不会影响)
      * @param response
      * @return
      */

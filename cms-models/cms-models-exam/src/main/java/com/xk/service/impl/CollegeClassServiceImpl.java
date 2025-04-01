@@ -4,6 +4,8 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONArray;
+import cn.hutool.json.JSONUtil;
 import com.alibaba.excel.util.StringUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -950,7 +952,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
-    public List<TreeNode> getAwardsNumberNode() {
+    public List<TreeNode> getAwardsNumberNode(Long annuPrizeId) {
         //获取用户当前拥有的节点
         List<TreeNode> treeNode = this.getTreeNode();
         if(CollUtil.isEmpty(treeNode)){
@@ -960,9 +962,60 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         for (TreeNode node : treeNode){
             recursionRemoveClassNode(node);
         }
+        //获取当前年份
+        AnnuPrize annuPrize = annuPrizeService.getById(annuPrizeId);
+        if (annuPrize == null){
+            throw new ServiceException("当前评奖年度不存在或已过期");
+        }
+        //获取当前年份节点
+        JSONArray array = JSONUtil.parseArray(annuPrize.getNodeId());
+        List<Long> nodeIdList = JSONUtil.toList(array, Long.class);
+        //获取当前年份节点下的节点
+//        return pruneTree(treeNode, nodeIdList);
+        pruneTree(treeNode, nodeIdList);
         return treeNode;
     }
 
+
+
+    /**
+     * 对树形结构进行剪枝，仅对年级类型进行剪枝操作：
+     * 如果当前节点类型为 "Y" 且 id 不在允许集合 allowedYearIds 中，
+     * 则将该节点移除。
+     *
+     * @param nodes         当前树节点集合
+     * @param allowedYearIds 允许保留的年级节点id集合
+     */
+    public void pruneTree(List<TreeNode> nodes, List<Long> allowedYearIds) {
+        if (nodes == null || nodes.isEmpty()) {
+            return;
+        }
+        // 使用迭代器删除集合中的元素
+        Iterator<TreeNode> iterator = nodes.iterator();
+        while (iterator.hasNext()) {
+            TreeNode node = iterator.next();
+            // 如果是年级节点，并且不在允许列表中则移除
+            if ("Y".equals(node.getType())) {
+                if (!allowedYearIds.contains(node.getId())) {
+                    iterator.remove();
+                    // 如果剪枝，则不需要继续遍历其子节点
+                    continue;
+                }
+            }
+            // 递归处理子节点
+            pruneTree(node.getChildren(), allowedYearIds);
+        }
+    }
+
+
+
+    /**
+     * 递归移除特定类型的节点下的子节点<br>
+     * 本函数的目的是遍历树结构，根据节点类型清除节点下的子节点信息<br>
+     *
+     * @param node 当前遍历的树节点<br>
+     *          该参数是遍历树结构时传递的当前节点，函数将检查此节点并递归处理其子节点
+     */
     private void recursionRemoveClassNode(TreeNode node){
         //结束条件
         if (node == null ||  CollUtil.isEmpty(node.getChildren())){

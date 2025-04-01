@@ -56,6 +56,10 @@ public class AnnuPrize extends BaseEntity implements Serializable {
     * 需要年级[2022级,2021级,2020级] 因为评奖只有 会 大一到大四才会,只能有3个年级才可以进行,返回列表最新创建年级列表
     */
     private String gradeLevelRequired;
+    /**
+     * 存储需要年级的节点id,这个不需要传入,会根据需要传入的年级自动转为节点id 存储格式: [11,222,333]
+     */
+    private String nodeId;
 
    /**
     * 删除标志（0代表存在 1代表删除）

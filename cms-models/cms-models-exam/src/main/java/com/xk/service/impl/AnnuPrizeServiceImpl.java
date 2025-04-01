@@ -74,7 +74,7 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
 
 
 
-    public static AnnuPrize toAnnuPrizeForCreateAnnuPrize(CreateAnnuPrize request) {
+    public  AnnuPrize toAnnuPrizeForCreateAnnuPrize(CreateAnnuPrize request) {
         if (request == null) {
             return null;
         }
@@ -85,6 +85,16 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
         annuPrize.setYearTypeId(request.getYearTypeId());
         String jsonPrettyStr = JSONUtil.toJsonPrettyStr(request.getGradeLevelRequired());
         annuPrize.setGradeLevelRequired(jsonPrettyStr);
+        // 获取 年级名称集合
+        List<CollegeClass> node = collegeClassMapper.selectList(
+                new LambdaQueryWrapper<CollegeClass>()
+                        .in(CollegeClass::getCollegeName, request.getGradeLevelRequired())
+                        .eq(CollegeClass::getType, NodeType.GRADE.getCode())
+        );
+        Set<Long> nodeIds = node.stream().map(e -> e.getCollegeClassId()).collect(Collectors.toSet());
+        String nodeIdsSrt = JSONUtil.toJsonPrettyStr(nodeIds);
+        annuPrize.setNodeId(nodeIdsSrt);
+
         return annuPrize;
     }
     @Override
@@ -102,7 +112,7 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
         createYearlyToll(bean,yearList);
         //3.创建申请表
         createApplyTable(bean,yearList);
-        return false;
+        return true;
     }
 
     @Override
@@ -219,6 +229,7 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
         if (!saveBatch) {
             throw new ServiceException("创建评奖年度失败");
         }
+
     }
 
     public static AnnuPrizeApply toAnnuPrizeApplyForCreateStudentsApllyInfo(CreateStudentsApllyInfo e) {

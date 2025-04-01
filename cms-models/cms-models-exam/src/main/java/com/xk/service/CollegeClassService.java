@@ -78,7 +78,7 @@ public interface CollegeClassService extends IService<CollegeClass> {
      *全角色(学生除外)获取树结构节点 (不包含班级节点)
      * @return
      */
-    List<TreeNode> getAwardsNumberNode();
+    List<TreeNode> getAwardsNumberNode(Long annuPrizeId);
 
     /**
      * 获取当前用户节点(包括父节点,和自己在子节点 )
