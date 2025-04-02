@@ -176,16 +176,10 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
 
         //2.遍历申请表map集合,需要一个一个专业的来操作
         applyMap.forEach((majorId, list) -> { // 辅导员进行转换为待申请状态
-            //1.校验备注
-            dto.checkRemark();
             //3.批量更新申请表状态
             list.forEach(e->{
                 //1.更新状态
                 e.setStatus(ApplyStatus.NOT_APPLIED.getCode());
-                //2.更新拒绝备注
-                RemarkDTO remarkDTO = new RemarkDTO();
-                remarkDTO.setCollege(dto.getRemarks());
-                e.setRemarkDTO(remarkDTO);
             });
             if(!this.updateBatchById(list)){
                 throw new ServiceException("更新申请表状态失败");
@@ -267,7 +261,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
                     e.setStatus(ApplyStatus.SCHOOL.getCode());
                     //2.更新拒绝备注
                     RemarkDTO remarkDTO = new RemarkDTO();
-                    remarkDTO.setCollege(dto.getRemarks());
+                    remarkDTO.setAdmin(dto.getRemarks());
                     e.setRemarkDTO(remarkDTO);
                 });
                 if(!this.updateBatchById(list)){
