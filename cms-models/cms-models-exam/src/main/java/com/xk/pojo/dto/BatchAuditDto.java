@@ -1,6 +1,7 @@
 package com.xk.pojo.dto;
 
 import cn.hutool.core.util.StrUtil;
+import com.cms.common.core.exception.ServiceException;
 import lombok.Data;
 import org.hibernate.validator.constraints.Length;
 
@@ -34,7 +35,7 @@ public class BatchAuditDto {
 
     public void checkRemark(){
         if(StrUtil.isBlank(this.remarks)){
-            throw new RuntimeException("备注不能为空");
+            throw new ServiceException("备注不能为空");
         }
     }
 }

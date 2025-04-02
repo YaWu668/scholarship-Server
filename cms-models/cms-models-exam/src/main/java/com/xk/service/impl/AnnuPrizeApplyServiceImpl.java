@@ -159,17 +159,17 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
 
 
         //1.状态流程
-        if (applyStatus == ApplyStatus.APPLIED){ //权限:绑定老师,人数判断
+        if (applyStatus == ApplyStatus.APPLIED){ //权限:绑定老师,人数判断 状态2
             updateApplied(dto, applyMap, majorNodeHeadCountMap, majorNodeMap, parentNodeHeadCount, parentNode,applyList);
-        }else if( applyStatus == ApplyStatus.APPROVED){ //权限:绑定学院,人数判断
+        }else if( applyStatus == ApplyStatus.APPROVED){ //权限:绑定学院,人数判断 状态3
             updateApproved(dto, applyList, applyMap, majorNodeHeadCountMap, majorNodeMap, parentNodeHeadCount, parentNode);
-        }else if( applyStatus == ApplyStatus.COLLEGE_REVIEW){//权限:管理员,人数判断
+        }else if( applyStatus == ApplyStatus.COLLEGE_REVIEW){//权限:管理员,人数判断 状态4
             updateCollegeReview(dto, applyMap, majorNodeHeadCountMap, majorNodeMap, parentNodeHeadCount, parentNode);
-        }else if(applyStatus == ApplyStatus.SCHOOL){// 权限:绑定学院
+        }else if(applyStatus == ApplyStatus.SCHOOL){// 权限:绑定学院 状态-2
             updateSchool(dto, applyList, applyMap);
-        }else if(applyStatus == ApplyStatus.COLLEGE_REJECTED){//权限:绑定辅导员,人数判断
+        }else if(applyStatus == ApplyStatus.COLLEGE_REJECTED){//权限:绑定辅导员,人数判断 状态-1
             updateApplied(dto, applyMap, majorNodeHeadCountMap, majorNodeMap, parentNodeHeadCount, parentNode,applyList);
-        }else if(applyStatus == ApplyStatus.REJECTED){//权限:辅导员
+        }else if(applyStatus == ApplyStatus.REJECTED){//权限:辅导员 状态0
             updateRejected(dto, applyList, applyMap);
         }else {
             throw new ServiceException("当中其他不能进行继续操作,当前状态是:"+ applyStatus.getDescription());
@@ -218,7 +218,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
                 //1.更新状态
                 e.setStatus(ApplyStatus.COLLEGE_REJECTED.getCode());
                 //2.更新拒绝备注
-                RemarkDTO remarkDTO = new RemarkDTO();
+                RemarkDTO remarkDTO = e.getRemarkDTO();
                 remarkDTO.setCollege(dto.getRemarks());
                 e.setRemarkDTO(remarkDTO);
             });
@@ -273,7 +273,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
                     //1.更新状态
                     e.setStatus(ApplyStatus.SCHOOL.getCode());
                     //2.更新拒绝备注
-                    RemarkDTO remarkDTO = new RemarkDTO();
+                    RemarkDTO remarkDTO =  e.getRemarkDTO();
                     remarkDTO.setAdmin(dto.getRemarks());
                     e.setRemarkDTO(remarkDTO);
                 });
@@ -331,7 +331,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
                     //1.更新状态
                     e.setStatus(ApplyStatus.COLLEGE_REJECTED.getCode());
                     //2.更新拒绝备注
-                    RemarkDTO remarkDTO = new RemarkDTO();
+                    RemarkDTO remarkDTO =  e.getRemarkDTO();
                     remarkDTO.setCollege(dto.getRemarks());
                     e.setRemarkDTO(remarkDTO);
                 });
@@ -343,6 +343,15 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         });
     }
 
+    /**
+     * 更新专业和学院名额 进行减少更新,状态3 到 状态-1  状态4 到 状态 -2或者所有需要减少名额
+     * @param majorNodeMap
+     * @param parentNodeHeadCount
+     * @param parentNode
+     * @param majorId
+     * @param list
+     * @param majorNodeHeadCount
+     */
     private void updateAnnuHeadCountReducemQuota(Map<Long, CollegeClass> majorNodeMap, AnnuHeadCount parentNodeHeadCount, CollegeClass parentNode, Long majorId, List<AnnuPrizeApply> list, AnnuHeadCount majorNodeHeadCount) {
         //1.先删除专业的年度人数表的已使用名额
         int useWinningTotal = Integer.parseInt(majorNodeHeadCount.getUseWinningTotal()); // 已使用名额
@@ -470,7 +479,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
                     //1.更新状态
                     e.setStatus(ApplyStatus.REJECTED.getCode());
                     //2.更新拒绝备注
-                    RemarkDTO remarkDTO = new RemarkDTO();
+                    RemarkDTO remarkDTO =  e.getRemarkDTO();
                     remarkDTO.setTeacher(dto.getRemarks());
                     e.setRemarkDTO(remarkDTO);
                 });
