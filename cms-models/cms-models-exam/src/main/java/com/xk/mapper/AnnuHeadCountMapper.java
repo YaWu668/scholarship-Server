@@ -17,7 +17,7 @@ import java.util.Map;
 public interface AnnuHeadCountMapper extends BaseMapper<AnnuHeadCount> {
     /**
      * 根据学院班级id和获奖id查询获奖人数
-     * @param collegeClassId
+     * @param collegeClassId 节点<学院节点 或者是 专业节点
      * @param annuPrizeId
      * @return
      */

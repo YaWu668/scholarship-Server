@@ -103,7 +103,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
 //        CollegeClass majorNode = collegeClassService.getById(applyList.get(0).getMajorId());
         //年度一样,学院一样,但是专业节点id不一样
         List<CollegeClass> majorNodeList = collegeClassService.lambdaQuery()
-                .in(CollegeClass::getCollegeClassId, applyList.stream().map(AnnuPrizeApply::getCollegeClassId)
+                .in(CollegeClass::getCollegeClassId, applyList.stream().map(AnnuPrizeApply::getMajorId)
                 .distinct()
                 .collect(Collectors.toList()))
                 .list();
@@ -122,20 +122,33 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
 
         //4.2获取年度人数表
         //学院的年度人数表
-        AnnuHeadCount parentNodeHeadCount = annuHeadCountService.lambdaQuery() // 学院的年度人数
-                .eq(AnnuHeadCount::getCountType, NodeType.MAJOR.getCode())  //学院节点类型
+         List<AnnuHeadCount> collegeNodeHeadCountList = annuHeadCountService.lambdaQuery() // 学院的年度人数
+                .eq(AnnuHeadCount::getCountType, NodeType.COLLEGE.getCode())  //学院节点类型
                 .eq(AnnuHeadCount::getCollegeClassId, parentNode.getCollegeClassId()) //学院节点id
                 .eq(AnnuHeadCount::getAnnuPrizeId, annuPrizeId) //年度id
-                .one();
+                .list();
+        if(CollUtil.isEmpty(collegeNodeHeadCountList) || collegeNodeHeadCountList.size() != 1){
+            throw new ServiceException(CollUtil.isEmpty(collegeNodeHeadCountList)?
+                    "当前申请数据有误,请联系管理员,学院:"+parentNode.getCollegeName()+" ,没有该年度的年度人数表":
+                    "当前申请数据有误,请联系管理员,学院:"+parentNode.getCollegeName()+"改年度数量超出,实际数量为:"+collegeNodeHeadCountList.size());
+        }
+        AnnuHeadCount parentNodeHeadCount = collegeNodeHeadCountList.get(0);
         //专业集合的年度人数表
         List<AnnuHeadCount> majorNodeHeadCountList  = annuHeadCountService.lambdaQuery() // 专业的年度人数
-                .eq(AnnuHeadCount::getCountType, parentNode.getType())  //专业节点类型
+                .eq(AnnuHeadCount::getCountType, NodeType.MAJOR.getCode())  //专业节点类型
                 .in(AnnuHeadCount::getCollegeClassId, majorNodeList.stream()
                         .map(CollegeClass::getCollegeClassId)
                         .distinct()
                         .collect(Collectors.toList())) //专业节点id集合
                 .eq(AnnuHeadCount::getAnnuPrizeId, annuPrizeId) //年度id
                 .list();
+        //统计申请表有多少个专业数量
+        long count = applyList.stream().map(AnnuPrizeApply::getMajorId).distinct().count();
+        if(CollUtil.isEmpty(majorNodeHeadCountList) || majorNodeHeadCountList.size() != count){
+            throw new ServiceException(CollUtil.isEmpty(majorNodeHeadCountList)?
+                    "当前申请表据有误,请联系管理员,专业数量为:"+count+" ,没有该年度的年度人数表":
+                    "当前申请表据有误,请联系管理员,专业数量为:"+count+" 专业数量和专业年度人数表数量不一致,实际数量为:"+majorNodeHeadCountList.size());
+        }
         //转为 mp: key:专业id value:专业的年度人数表
         Map<Long, AnnuHeadCount> majorNodeHeadCountMap = majorNodeHeadCountList.stream()
                                                             .collect(Collectors.toMap(AnnuHeadCount::getCollegeClassId, v -> v));

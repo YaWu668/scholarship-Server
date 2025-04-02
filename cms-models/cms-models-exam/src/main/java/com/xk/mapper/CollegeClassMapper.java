@@ -29,18 +29,18 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
      * @param nodeId 传入的节点 ID
      * @return 学院节点信息
      */
-    @Select("   WITH RECURSIVE college_hierarchy AS (\n" +
-            "            SELECT college_class_id, parent_id, college_name, type\n" +
-            "            FROM t_college_class\n" +
-            "            WHERE college_class_id = #{nodeId}\n" +
-            "            UNION ALL\n" +
-            "            SELECT c.college_class_id, c.parent_id, c.college_name, c.type\n" +
-            "            FROM t_college_class c\n" +
-            "            INNER JOIN college_hierarchy ch ON c.college_class_id = ch.parent_id\n" +
-            "        )\n" +
-            "        SELECT college_class_id, college_name \n" +
-            "        FROM college_hierarchy\n" +
-            "        WHERE type = 'C'")
+    @Select(" WITH RECURSIVE college_hierarchy AS (\n" +
+            " SELECT college_class_id, parent_id, college_name, type\n" +
+            " FROM t_college_class\n" +
+            " WHERE college_class_id = #{nodeId}\n" +
+            " UNION ALL\n" +
+            " SELECT c.college_class_id, c.parent_id, c.college_name, c.type\n" +
+            " FROM t_college_class c\n" +
+            " INNER JOIN college_hierarchy ch ON c.college_class_id = ch.parent_id\n" +
+            " )\n" +
+            " SELECT college_class_id, parent_id, college_name, type \n" +  // 添加了parent_id和type字段
+            " FROM college_hierarchy\n" +
+            " WHERE type = 'C'")
     CollegeClass getTopLevelCollege(@Param("nodeId") Long nodeId);
 
     /**
