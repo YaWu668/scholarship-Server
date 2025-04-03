@@ -478,7 +478,7 @@ public interface CollegeClassMapper extends BaseMapper<CollegeClass> {
             "  </foreach>",
             "</script>"
     })
-    List<CreateStudentsApllyInfo> findStudentsByYearList(@Param("yearList") List<CollegeClass> yearList);
+    List<CreateStudentsApllyInfo> findStudentsByYearList(@Param("yearList") List<Long> yearList);
 
     /**
      * 递归查询子节点

@@ -192,7 +192,7 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
 
     private void createApplyTable(AnnuPrize bean, List<CollegeClass> yearList) {
         //1.根据年级id集合获取获取子节点(班级类型)绑定学生id集合( 学生id,班级id,专业id)
-        List<CreateStudentsApllyInfo>  apllyInfos= collegeClassMapper.findStudentsByYearList(yearList);
+        List<CreateStudentsApllyInfo>  apllyInfos= collegeClassMapper.findStudentsByYearList(yearList.stream().map(CollegeClass::getCollegeClassId).collect(Collectors.toList()));
 
         //2.获取学生4级成绩
         List<SysUser> users = userMapper.selectList(
@@ -295,6 +295,9 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
                     .setCountWinningTotal(countWinningTotal);
             newDateList.add(data);
         }
+        if(CollUtil.isEmpty(newDateList)){
+            throw new ServiceException("没有数据无法创建年度人数表");
+        }
         return annuHeadCountService.saveBatch(newDateList);
     }
 
@@ -379,9 +382,12 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
         }
         List<CollegeClass> collegeList = collegeClassMapper.selectList(
                 new LambdaQueryWrapper<CollegeClass>()
-                        .in(CollegeClass::getParentId, yearList.stream().map(CollegeClass::getParentId).collect(Collectors.toList()))
+                        .in(CollegeClass::getCollegeClassId, yearList.stream().map(CollegeClass::getParentId).collect(Collectors.toList()))
                         .eq(CollegeClass::getType, NodeType.COLLEGE.getCode())
         );
+        if (CollUtil.isEmpty(collegeList)) {
+            throw new ServiceException("获取学院失败");
+        }
         return collegeList;
     }
 
@@ -402,6 +408,9 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
                                         .collect(Collectors.toList()))
                         .eq(CollegeClass::getType, NodeType.MAJOR.getCode())
         );
+        if (CollUtil.isEmpty(major)) {
+            throw new ServiceException("获取专业失败");
+        }
         return major;
     }
 
@@ -427,9 +436,9 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
                         .eq(CollegeClass::getType, NodeType.GRADE.getCode())
         );
         //转为map key:节点名称 value:节点对象
-        Map<String, CollegeClass> nameMap = gradeList.stream().collect(Collectors.toMap(CollegeClass::getCollegeName, e -> e));
+        Set<String> nameSet = gradeList.stream().map(CollegeClass::getCollegeName).collect(Collectors.toSet());
         request.getGradeLevelRequired().forEach(e->{
-            if (!nameMap.containsKey(e)) {
+            if (!nameSet.contains(e)) {
                 throw new ServiceException("选择年级不存在");
             }
         });
