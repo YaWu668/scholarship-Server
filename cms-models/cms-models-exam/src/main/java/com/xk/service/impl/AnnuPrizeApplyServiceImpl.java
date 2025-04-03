@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
@@ -12,14 +13,12 @@ import com.cms.common.security.utils.SecurityUtils;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.config.ExamNacosConfig;
 import com.xk.config.ScholarshipConfig;
+import com.xk.domain.dto.PageDTO;
 import com.xk.entity.*;
 import com.xk.enums.*;
 import com.xk.mapper.AnnuPrizeApplyMapper;
 import com.xk.pojo.RemarkDTO;
-import com.xk.pojo.dto.ApplyUpdateInfo;
-import com.xk.pojo.dto.BatchAuditDto;
-import com.xk.pojo.dto.CountScoresImportDto;
-import com.xk.pojo.dto.ScoresImportDto;
+import com.xk.pojo.dto.*;
 import com.xk.service.*;
 import com.xk.utils.GpaCalcUtil;
 import lombok.RequiredArgsConstructor;
@@ -1215,6 +1214,41 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         return this.removeById(id);
 
     }
+
+    @Override
+    public PageDTO<AnnuPrizeApply> getAnnuPrizeApplyList(StudentAnnuPrizeApplyDto dto) {
+        //1.获取年份
+        AnnuPrize annuPrize = annuPrizeService.getById(dto.getAnnuPrizeId());
+        if(ObjectUtil.isNull(annuPrize)){
+            throw new ServiceException("该年份不存在");
+        }
+        //2.获取用户id
+        Long studnetUserId = SecurityUtils.getUserId();
+        //3构建条件
+        LambdaQueryWrapper<AnnuPrizeApply> queryWrapper = new LambdaQueryWrapper<AnnuPrizeApply>()
+                .eq(AnnuPrizeApply::getStudnetUserId, studnetUserId)
+                .eq(AnnuPrizeApply::getAnnuPrizeId, dto.getAnnuPrizeId());
+        Page<AnnuPrizeApply> page = dto.toMpPageDefaultSortByCreateTimeDesc();
+        this.page(page, queryWrapper);
+        return PageDTO.of(page, AnnuPrizeApply.class);
+    }
+
+    @Override
+    @Transactional
+    public boolean submitApply(Long id) {
+        //1.校验申请表存在
+        AnnuPrizeApply apply = this.getById(id);
+        if (ObjectUtil.isNull(apply)){
+            throw new ServiceException("该申请表不存在");
+        }
+        //2.校验属于当前用户
+        if (!SecurityUtils.getUserId().equals(apply.getStudnetUserId())){
+            throw new ServiceException("当前申请表不属于你,无法提交申请");
+        }
+        apply.setStatus(ApplyStatus.APPLIED.getCode());
+        return  this.updateById(apply);
+    }
+
     /**
      * 根据成绩ID检查并返回对应的申请表对象<br>
      * 此方法主要用于删除成绩前的验证，确保成绩与申请表及学生之间的关联正确，并且符合删除条件

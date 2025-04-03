@@ -9,13 +9,11 @@ import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.AnnuHeadCount;
+import com.xk.entity.AnnuPrizeApply;
 import com.xk.enums.BaseGrades;
 import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
-import com.xk.pojo.dto.AnnuPrizeDto;
-import com.xk.pojo.dto.CountScoresImportDto;
-import com.xk.pojo.dto.MajorRanDto;
-import com.xk.pojo.dto.ScoresImportDto;
+import com.xk.pojo.dto.*;
 import com.xk.pojo.vo.AnnuPrizeVo;
 import com.xk.pojo.vo.MajorRankVo;
 import com.xk.pojo.vo.YearlyNumberVo;
@@ -234,5 +232,21 @@ public class SchoolController extends BaseController {
         return annuPrizeApplyService.deleteScoreById(id)? Response.success("删除成功") : Response.error("删除失败");
     }
 
+    /**
+     * 根据年度id获取成绩列表(分页)
+     */
+    @GetMapping("/getAnnuPrizeApplyList")
+    @Log(title = "根据年度id获取成绩列表(分页)", businessType = BusinessType.OTHER)
+    public Response<PageDTO<AnnuPrizeApply>> getAnnuPrizeApplyList(StudentAnnuPrizeApplyDto dto){
+        return Response.success(annuPrizeApplyService.getAnnuPrizeApplyList(dto));
+    }
+    /**
+     * 申请表ID进行提交申请
+     */
+    @PutMapping("/submitApply")
+    @Log(title = "申请表ID进行提交申请", businessType = BusinessType.OTHER)
+    public Response<?> submitApply(Long id){
+        return annuPrizeApplyService.submitApply(id)? Response.success("提交成功") : Response.error("提交失败");
+    }
 
 }
