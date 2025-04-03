@@ -121,17 +121,17 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * 传入学生id集合判断,是否属于当前老师的学生<br/>
      * 传入的学生id不存在就会抛出异常<br/>
      * 还有不是老师绑定的学生也会抛出异常
-     * @param studentIds 学生id集合
+     * @param studentUserName 学生学号
      */
-    void checkStudentTeacherRole(List<Long> studentIds);
+    void checkStudentTeacherRole(List<String> studentUserName);
 
     /**
      * 判断传入的学生id集合是不是,当前学院人员的学生<br/>
      * 传入的学生id不存在就会抛出异常<br/>
      * 还有不是学院绑定的学生也会抛出异常
-     * @param studentIds 学生id集合
+     * @param studentUserName 学生学号
      */
-    void checkStudentBingding(List<Long> studentIds);
+    void checkStudentBingding(List<String> studentUserName);
 
 
     /**

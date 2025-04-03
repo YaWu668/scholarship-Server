@@ -73,7 +73,11 @@ public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
      */
     boolean getBaseScoreImportTemplate(HttpServletResponse response);
 
-
-
+    /**
+     * 根据id删除成绩表
+     * @param id 成绩id
+     * @return
+     */
+    boolean deleteScoreById(Long id);
 }
 

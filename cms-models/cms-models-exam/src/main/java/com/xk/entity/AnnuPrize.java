@@ -2,6 +2,7 @@ package com.xk.entity;
 
 
 import java.io.Serializable;
+import java.text.SimpleDateFormat;
 import java.util.Date;
 
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -66,5 +67,28 @@ public class AnnuPrize extends BaseEntity implements Serializable {
     */
    @TableLogic(value = "0", delval = "1")
    private String delFlag;
+
+    /**
+     * 判断当前时间是否在评奖时间范围内
+     *
+     * @return true 表示当前时间在范围内, false 表示不在范围内
+     */
+    public boolean isCurrentTimeWithinRange() {
+        Date now = new Date();
+        return startTime != null && endTime != null && now.after(startTime) && now.before(endTime);
+    }
+
+    /**
+     * 获取格式化后的时间区间字符串
+     *
+     * @return 格式化后的开始和结束时间字符串，例如："2024-04-01 08:00:00 至 2024-04-10 18:00:00"
+     */
+    public String getFormattedTimeRange() {
+        if (startTime == null || endTime == null) {
+            return "时间未设置";
+        }
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        return sdf.format(startTime) + " 至 " + sdf.format(endTime);
+    }
 }
 

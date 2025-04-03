@@ -1,6 +1,7 @@
 package com.xk.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -1117,6 +1118,10 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         }catch (Exception e) {
             throw new ServiceException("exec解析失败");
         }
+
+        if (CollUtil.isEmpty(list)) {
+            throw new ServiceException("没有数据无法导入");
+        }
         //1.记录错误信息
         List<String> messages = new ArrayList<>();
         //2.允许 0，且最多两位小数的正则表达式
@@ -1148,7 +1153,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         if (!messages.isEmpty()) {
             throw new ServiceException("数据校验失败：" + String.join("; \n", messages));
         }
-        return CollUtil.isEmpty(list)?CollUtil.toList():list;
+        return list;
     }
 
     @Override
@@ -1177,6 +1182,87 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             return false;
         }
         return true;
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteScoreById(Long id) {
+        //1.校验成绩存在
+        Scores scores = scoresService.getById(id);
+        if (ObjectUtil.isNull(scores)){
+            throw new ServiceException("该成绩不存在");
+        }
+
+        //2.校验 权限,申请表状态,时间
+        AnnuPrizeApply apply = checkDeleteScoreById(id, scores);
+        //4.获取当前申请表下面所有的成绩list
+        List<Scores> scoresList= scoresService.lambdaQuery()
+                     .eq(Scores::getAnnuPrizeApplyId,apply.getAnnuPrizeApplyId())
+                     .list();
+        //4.1剔除要删除的成绩重新计算学分积 ,计算新的学分绩写入申请表当中,并且如果存在挂科就写入挂科Y,反正写入N
+        List<Scores> newScoresList = scoresList.stream().filter(e -> !e.getScoresId().equals(id)).collect(Collectors.toList());
+        BigDecimal bigDecimal = GpaCalcUtil.calculateGpaRoundThirdDigit(newScoresList);//新的学分绩
+        //4.2 如果存在挂科就写入挂科Y,反之写入N
+        boolean fail = GpaCalcUtil.isFAIL(newScoresList);//挂科返回true,无挂科返回false
+        apply.setIsFail(fail ? "Y" : "N");
+        apply.setCreditCredits(bigDecimal.toString());
+        //4.3更新申请表
+        boolean update = this.updateById(apply);
+        if (!update){
+            throw new ServiceException("更新申请表失败");
+        }
+        //5.删除要删除的申请表
+        return this.removeById(id);
+
+    }
+    /**
+     * 根据成绩ID检查并返回对应的申请表对象<br>
+     * 此方法主要用于删除成绩前的验证，确保成绩与申请表及学生之间的关联正确，并且符合删除条件
+     * @param id 成绩记录的ID
+     * @param scores 成绩对象，包含成绩的详细信息
+     * @return 返回AnnuPrizeApply对象，表示与成绩关联的申请表
+     * @throws ServiceException 如果申请表或学生不存在，或者成绩状态不允许删除，则抛出此异常
+     */
+    private AnnuPrizeApply checkDeleteScoreById(Long id, Scores scores) {
+        //2.获取该成绩的属于申请表
+        AnnuPrizeApply apply = this.getById(scores.getAnnuPrizeApplyId());
+        if (ObjectUtil.isNull(apply)){
+            throw new ServiceException("删除成绩没有查询到对应的申请表,当前该成绩id为:"+ id +" 成绩名称:"+ scores.getCourseName());
+        }
+        //2.1获取当前申请表的学生
+        SysUser user = sysUserService.getById(apply.getStudnetUserId());
+        if (ObjectUtil.isNull(user)){
+            throw new ServiceException("删除成绩没有查询到对应的学生,当前该成绩id为:"+ id +" 成绩名称:"+ scores.getCourseName());
+        }
+
+        //2.2 校验当前成绩的申请状态属于 1和2 其他状态不可以修改,校验当前时间在年度时间范围内容
+        checkStatusAndTime(id, apply, scores);
+
+        //3.校验该学生是否属于当前用户的学生
+        collegeClassService.checkStudentTeacherRole(Collections.singletonList(user.getUserName()));
+        return apply;
+    }
+    /**
+     * 检查申请状态和时间以确定是否可以删除成绩<br>
+     * 此方法主要目的是确保只有在特定申请状态和年度时间内，成绩记录才允许被删除<br>
+     *
+     * @param id 成绩记录的唯一标识符
+     * @param apply 成绩的申请信息，包含申请状态和其他相关信息
+     * @param scores 成绩信息，包括成绩名称等
+     * @throws ServiceException 如果申请状态不允许删除或年度时间不在有效范围内，则抛出此异常
+     */
+    private void checkStatusAndTime(Long id, AnnuPrizeApply apply, Scores scores) {
+        ApplyStatus applyStatus = ApplyStatus.fromCode(apply.getStatus());
+        if(ApplyStatus.NOT_APPLIED != applyStatus || ApplyStatus.APPLIED != applyStatus){
+            throw new ServiceException("当前该成绩id为:"+ id +" 成绩名称:"+ scores.getCourseName()+" 的申请状态为:"+applyStatus.getDescription()+" 不允许删除,允许删除合法状态为:"+ApplyStatus.NOT_APPLIED.getDescription()+"和"+ApplyStatus.APPLIED.getDescription());
+        }
+        AnnuPrize annuPrize = annuPrizeService.getById(apply.getAnnuPrizeId());
+        if (ObjectUtil.isNull(annuPrize)){
+            throw new ServiceException("删除成绩没有查询到对应的年度,当前该成绩id为:"+ id +" 成绩名称:"+ scores.getCourseName());
+        }
+        if(!annuPrize.isCurrentTimeWithinRange()){
+            throw new ServiceException("当前该成绩id为:"+ id +" 成绩名称:"+ scores.getCourseName()+" 年度不在当前年度时间范围内,不允许删除,合法时间为:"+annuPrize.getFormattedTimeRange());
+        }
     }
 
     /**

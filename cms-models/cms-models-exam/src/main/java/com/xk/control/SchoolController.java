@@ -225,5 +225,14 @@ public class SchoolController extends BaseController {
         return annuPrizeApplyService.getBatchImportScoreTemplate(response)? Response.success("获取成功") : Response.error("获取失败");
     }
 
+    /**
+     * 根据成表的id进行删除成绩(权限老师)
+     */
+    @DeleteMapping("/deleteScoreById")
+    @Log(title = "根据成表的id进行删除成绩", businessType = BusinessType.OTHER)
+    public Response<?> deleteScoreById(Long id){
+        return annuPrizeApplyService.deleteScoreById(id)? Response.success("删除成功") : Response.error("删除失败");
+    }
+
 
 }

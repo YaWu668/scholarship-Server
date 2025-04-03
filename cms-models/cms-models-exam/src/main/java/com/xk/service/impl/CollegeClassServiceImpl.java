@@ -244,25 +244,32 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
-    public void checkStudentTeacherRole(List<Long> studentIds) {
+    public void checkStudentTeacherRole(List<String> studentUserName) {
         //参数校验
-        if (CollUtil.isEmpty(studentIds)) {
+        if (CollUtil.isEmpty(studentUserName)) {
             throw new ServiceException("参数不能为空");
         }
         List<String> erroeMessages = new ArrayList<>();
         Long userId = SecurityUtils.getUserId();//当前用户id
-        //1.校验学生id是否存在
-        HashSet<Long> idSet = new HashSet<>(studentIds);//去重
-        List<SysUser> studentUser = sysUserService.listByIds(idSet);
-        studentUser.forEach(student -> {
-            if(!idSet.contains(student.getUserId())){
-                erroeMessages.add("用户id为" + student.getUserId() + "的用户不存在");
+        //1.校验学生学号是否存在
+
+        List<SysUser> studentUser = sysUserService.lambdaQuery().in(SysUser::getUserName,studentUserName).list();
+       //1.1查出的学生转换 set集合存储学号
+        List<String> userNameSet = studentUser.stream().map(SysUser::getUserName).collect(Collectors.toList());
+        //1.2判断传入学号是否在学生表中存在
+        studentUserName.forEach(userName -> {
+            if (!userNameSet.contains(userName)) {
+                erroeMessages.add("学号:"+userName+"");
             }
         });
+
         if (CollUtil.isNotEmpty(erroeMessages)) {
-            throw new ServiceException(StrUtil.join("\n", erroeMessages));
+            throw new ServiceException("以下学号不存在数据库当中:"+StrUtil.join("\n", erroeMessages));
         }
         //2.学生是否为老师的学生
+        //2.1学生实体类转到id集合
+        Set<Long> idSet = studentUser.stream().map(SysUser::getUserId).collect(Collectors.toSet());
+        //2.2 根据老师id和学生id集合查询，哪些学生属于老师的班级
         List<Long> myStudentIdList = baseMapper.getStudentIdsByTeacherIdAndStudentIds(userId, idSet);
         Set<Long> set = myStudentIdList.stream().collect(Collectors.toSet());//转换set
         studentUser.forEach(user -> {//遍历传入用户集合,进行判断是否和老师存在绑定关系,不存在记录抛出异常
@@ -276,27 +283,37 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     }
 
     @Override
-    public void checkStudentBingding(List<Long> studentIds) {
+    public void checkStudentBingding(List<String> studentUserName) {
         //参数校验
-        if (CollUtil.isEmpty(studentIds)) {
+        if (CollUtil.isEmpty(studentUserName)) {
             throw new ServiceException("参数不能为空");
         }
         List<String> erroeMessages = new ArrayList<>();
         Long userId = SecurityUtils.getUserId();//当前用户id
-        //1.校验学生id是否存在
-        HashSet<Long> idSet = new HashSet<>(studentIds);//去重
-        List<SysUser> studentUser = sysUserService.listByIds(idSet);
-        studentUser.forEach(student -> {
-            if(!idSet.contains(student.getUserId())){
-                erroeMessages.add("用户id为" + student.getUserId() + "的用户不存在");
+        //1.校验学生学号是否存在
+
+        List<SysUser> studentUser = sysUserService.lambdaQuery().in(SysUser::getUserName,studentUserName).list();
+        //1.1查出的学生转换 set集合存储学号
+        List<String> userNameSet = studentUser.stream().map(SysUser::getUserName).collect(Collectors.toList());
+        //1.2判断传入学号是否在学生表中存在
+        studentUserName.forEach(userName -> {
+            if (!userNameSet.contains(userName)) {
+                erroeMessages.add("学号:"+userName+"");
             }
         });
+
         if (CollUtil.isNotEmpty(erroeMessages)) {
-            throw new ServiceException(StrUtil.join("\n", erroeMessages));
+            throw new ServiceException("以下学号不存在数据库当中:"+StrUtil.join("\n", erroeMessages));
         }
+
         //2.学生是否为学院人员下面的学生
+
+        //2.1查出来学生集合转id
+        Set<Long> idSet = studentUser.stream().map(SysUser::getUserId).collect(Collectors.toSet());
+        //2.2 查询当前用户学院和学生  已经绑定的学生id集合
         List<Long> myStudentIdList = baseMapper.getStudentIdsByInstituteIdAndStudentIds(userId, idSet);
         Set<Long> set = myStudentIdList.stream().collect(Collectors.toSet());//转换set
+        //2.3遍历参数不在绑定集合当中
         studentUser.forEach(user -> {//遍历传入用户集合,进行判断是否是学院下面的学生,不存在记录抛出异常
             if (!set.contains(user.getUserId())) {
                 erroeMessages.add(user.getNickName());
