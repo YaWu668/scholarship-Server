@@ -233,7 +233,7 @@ public class SchoolController extends BaseController {
     }
 
     /**
-     * 根据年度id获取成绩列表(分页)
+     * 根据年度id获取奖学金申请列表(分页),学生使用
      */
     @GetMapping("/getAnnuPrizeApplyList")
     @Log(title = "根据年度id获取成绩列表(分页)", businessType = BusinessType.OTHER)
