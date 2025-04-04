@@ -925,6 +925,8 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         CollegeClass node = this.getById(nodeId);
         if(node == null){
             throw new ServiceException("节点不存在");
+        }else if( NodeType.COLLEGE!= NodeType.fromCode(node.getType()) || NodeType.MAJOR != NodeType.fromCode(node.getType())){
+            throw new ServiceException("节点类型有误,可以查询节点类型:"+NodeType.COLLEGE.getDescription()+"和"+NodeType.MAJOR.getDescription());
         }
         //2.查询年份
         AnnuPrize yearly = annuPrizeService.getById(yearlyId);
