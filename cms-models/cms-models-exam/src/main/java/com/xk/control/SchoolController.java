@@ -240,8 +240,11 @@ public class SchoolController extends BaseController {
     public Response<PageDTO<AnnuPrizeApply>> getAnnuPrizeApplyList(StudentAnnuPrizeApplyDto dto){
         return Response.success(annuPrizeApplyService.getAnnuPrizeApplyList(dto));
     }
+
     /**
      * 申请表ID进行提交申请
+     * @param id 申请表ID
+     * @return
      */
     @PutMapping("/submitApply")
     @Log(title = "申请表ID进行提交申请", businessType = BusinessType.OTHER)

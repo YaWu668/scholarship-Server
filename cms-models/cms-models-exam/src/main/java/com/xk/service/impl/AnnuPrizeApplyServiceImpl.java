@@ -1002,10 +1002,9 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
                 .map(SysUser::getUserId)
                 .collect(Collectors.toList());
 
-        // 4. 查询存在的申请表记录
+        // 4. 查询存在的申请表记录 ,根据学生id和评奖年度id1找学生对应申请表
         List<AnnuPrizeApply> applyList = baseMapper.selectList(
                 new LambdaQueryWrapper<AnnuPrizeApply>()
-                        .select(AnnuPrizeApply::getStudnetUserId)
                         .eq(AnnuPrizeApply::getAnnuPrizeId, annuPrizeId)
                         .in(AnnuPrizeApply::getStudnetUserId, userIds)
         );
@@ -1026,7 +1025,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             }else {
                 AnnuPrizeApply apply = applyMap.get(userId);
                 ApplyStatus applyStatus = ApplyStatus.fromCode(apply.getStatus());
-                if (apply == null || applyStatus != ApplyStatus.NOT_APPLIED || ApplyStatus.APPLIED != applyStatus ){
+                if (apply == null || !(applyStatus == ApplyStatus.NOT_APPLIED || ApplyStatus.APPLIED == applyStatus) ){
                     messages.add("第 " + (i + 2) + " 行：学号:" + dto.getUserName() + "名字:"+dto.getNickName()+"的学生在"+annuPrize.getAnnuPrizeName()+"的申请状态为:"+applyStatus.getDescription()+"是无法进成绩导入操作,合法导入状态是"+ApplyStatus.NOT_APPLIED.getDescription()+"和"+ApplyStatus.APPLIED.getDescription()+"\n");
                 }
             }
