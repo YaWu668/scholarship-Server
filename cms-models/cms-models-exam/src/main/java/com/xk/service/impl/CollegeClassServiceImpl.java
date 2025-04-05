@@ -1959,6 +1959,12 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         if (StringUtils.isNotBlank(dto.getStatus())) {
             queryWrapper.eq(AnnuPrizeApplyRank::getStatus, dto.getStatus());
         }
+        // 申请修改成绩 isUpdateGrade
+        if (StringUtils.isNotBlank(dto.getIsUpdateGrade())) {
+            queryWrapper.eq(AnnuPrizeApplyRank::getIsUpdateGrade, dto.getIsUpdateGrade());
+        }
+
+
         //排序,需求要求,不安装创建时间排序
         queryWrapper
                 // 1. 按 major_id 升序
@@ -1971,7 +1977,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
      * @return
      */
     public Map<String,String> getScoreLine(){
-        //todo 从数据库获取
+        //todo 从nacos获取
         // 从配置获取合格分数线，示例中用静态Map代替
         Map<String, String> qualifiedScores = new HashMap<>();
         qualifiedScores.put("english_level_four", "355");       // 英语四级合格线

@@ -52,5 +52,9 @@ public class MajorRanDto extends PageQuery {
      * 状态搜索
      */
     private String status;
+    /**
+     * 搜索是否申请修改成绩 0:申请不通过 1:没有申请 2:申请通过
+     */
+    private String  isUpdateGrade;
 
 }
