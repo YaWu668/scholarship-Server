@@ -96,6 +96,8 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         AnnuPrize annuPrize = annuPrizeService.getById(annuPrizeId);
         if(annuPrize == null){
             throw new ServiceException("当前评奖年度不存在或已过期,数据不正常请联系管理员");
+        }else if(!annuPrize.isCurrentTimeWithinRange()){
+            throw new ServiceException("当前时间不在评奖年度时间范围内,设置的实际时间:"+annuPrize.getFormattedTimeRange());
         }
         //4.获取年度人数表
         //4.1获取专业节点 和 学院节点
