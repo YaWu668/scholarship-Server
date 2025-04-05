@@ -29,13 +29,17 @@ public class BatchAuditDto {
     /**
      * 备注 (驳回和推进状态时候需要的)
      */
-    @Length(min=3 ,max = 300,message = "备注长度范围3~300字符")
+//    @Length(min=3 ,max = 300,message = "备注长度范围3~300字符")
     private String remarks;
 
 
     public void checkRemark(){
         if(StrUtil.isBlank(this.remarks)){
             throw new ServiceException("备注不能为空");
+        }
+        //校验长度
+        if( this.remarks.length() < 3||this.remarks.length()>300 ){
+            throw new ServiceException("备注长度范围3~300字符");
         }
     }
 }
