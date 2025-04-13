@@ -352,6 +352,10 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         //查询学生集合转为id集合
         List<Long> idList = studentUser.stream().map(e -> e.getUserId()).collect(Collectors.toList());
 
+        //当前操作用户为管理员
+        if (hasRole(SysRoleEnum.ADMIN, SysRoleEnum.QU_ADMIN)) {
+            return;
+        }
 
         //2.学生是否为学院人员下面的学生
         List<Long> collegeStudentIdList = baseMapper.getStudentIdsByInstituteIdAndStudentIds(userId, idList);
