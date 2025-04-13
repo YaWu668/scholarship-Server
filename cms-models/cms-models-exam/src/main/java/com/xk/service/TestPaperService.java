@@ -21,9 +21,10 @@ import com.xk.entity.TestPaper;
 public interface TestPaperService extends IService<TestPaper> {
     /**
      * 开始考试
-     * @return
+     * @param yearId
+     * @return TestPaperVo
      */
-    TestPaperVo startTheExamination();
+    TestPaperVo startTheExamination(Long yearId);
 
     /**
      * 提交答题卡

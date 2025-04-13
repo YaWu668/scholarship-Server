@@ -37,6 +37,16 @@ public class YearType extends BaseEntity {
     @TableLogic(value = "0", delval = "1")
     private String delFlag;
 
+    /**
+     * 判断当前时间是否在评奖时间范围内
+     *
+     * @return true 表示当前时间在范围内, false 表示不在范围内
+     */
+    public boolean isCurrentTimeWithinRange() {
+        Date now = new Date();
+        return beginTime != null && endTime != null && now.after(beginTime) && now.before(endTime);
+    }
+
 
 
 }
