@@ -557,7 +557,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
                 SysRoleEnum.COLLEGE_ADMIN:
                 ("teacher".equals(type)?SysRoleEnum.TEACHER:SysRoleEnum.STUDENT));
         //todo 这些用户都有指定角色
-//        checkUserRole(list,);
+        //checkUserRole(list,type);
         //根据导入类型进行校验
         boolean isLandscape = false;
         if("college".equals(type)){
@@ -807,7 +807,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         // c. 查询未关联角色的用户
         QueryWrapper<SysUser> queryWrapper = new QueryWrapper<>();
         queryWrapper.in("user_id", userIds);
-        queryWrapper.apply("NOT EXISTS (SELECT 1 FROM sys_user_role WHERE user_id = sys_user.user_id AND role_id = {0})", roleId);
+        queryWrapper.apply("NOT EXISTS (SELECT 1 FROM sys_user_role sur WHERE sur.user_id = sys_user.user_id AND sur.role_id = {0})", roleId);
         List<SysUser> usersWithoutRole = sysUserService.list(queryWrapper);
         Set<String> missingRoleUserCodes = usersWithoutRole.stream()
                 .map(SysUser::getUserName)
@@ -974,7 +974,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         //用户id
         Long userId = SecurityUtils.getUserId();
         // 获取学院路径所有节点
-        List<CollegeClass> instituteNodes = baseMapper.getInstituteLinkNodeByUserId(userId);
+        List<CollegeClass> instituteNodes = baseMapper.getTeacherLinkNodeByUserId(userId);
         return instituteNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId));
     }
 
