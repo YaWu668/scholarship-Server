@@ -202,6 +202,15 @@ public class AdminController {
     }
 
     /**
+     * 获取批量导入年度考试资格模板
+     */
+    @Log(title = "获取批量导入年度考试资格模板", businessType = BusinessType.OTHER)
+    @GetMapping("/getExamEligibilityTemplate")
+    public Response<?> getExamEligibilityTemplate(HttpServletResponse response){
+        return examEligibilityService.getExamEligibilityTemplate(response)? Response.success("获取成功") : Response.error("获取失败");
+    }
+
+    /**
      * 题库列表查询
      */
     @Log(title = "题库列表查询", businessType = BusinessType.OTHER)

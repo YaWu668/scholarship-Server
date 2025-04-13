@@ -9,6 +9,7 @@ import com.xk.domain.vo.ExamEligibilityVo;
 import com.xk.entity.ExamEligibility;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.util.List;
 
@@ -50,5 +51,12 @@ public interface ExamEligibilityService extends IService<ExamEligibility> {
      * @return 提示信息
      */
     String importExamEligibility(MultipartFile file, Long yearTypeId);
+
+    /**
+     * 获取批量导入年度考试资格模板
+     * @param response
+     * @return
+     */
+    boolean getExamEligibilityTemplate(HttpServletResponse response);
 }
 

@@ -17,6 +17,7 @@ import com.xk.domain.dto.ExamEligibilityExcelDto;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.vo.ExamEligibilityVo;
 import com.xk.entity.ExamEligibility;
+import com.xk.entity.StructurePersonnelImportDTO;
 import com.xk.entity.User;
 import com.xk.entity.YearType;
 import com.xk.enums.SysRoleEnum;
@@ -30,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -169,6 +171,16 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
         YearType yearType = checkYearType(yearTypeId);
         // 存入考试资格表
         return saveExamEligibility(dtos, yearType, usernameUserMap);
+    }
+
+    @Override
+    public boolean getExamEligibilityTemplate(HttpServletResponse response) {
+        try {
+            ExcelUtils.write(response, "年度考试资格批量导入模板", "模板", ExamEligibilityExcelDto.class, new  ArrayList<>());
+        } catch (IOException e) {
+            return false;
+        }
+        return true;
     }
 
     /**

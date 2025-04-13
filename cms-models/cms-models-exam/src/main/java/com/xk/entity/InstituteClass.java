@@ -17,7 +17,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 @TableName("t_institute_class")
-public class InstituteClass extends BaseEntity implements Serializable {
+public class InstituteClass implements Serializable {
     private static final long serialVersionUID = -1L;
 
         /**
