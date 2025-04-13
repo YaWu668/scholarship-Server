@@ -977,7 +977,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         }
         //用户id
         Long userId = SecurityUtils.getUserId();
-        // 获取学院路径所有节点
+        // 获取教师路径所有节点
         List<CollegeClass> instituteNodes = baseMapper.getTeacherLinkNodeByUserId(userId);
         return instituteNodes.stream().anyMatch(n -> n.getCollegeClassId().equals(nodeId));
     }

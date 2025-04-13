@@ -11,11 +11,7 @@ import com.xk.service.QuestionBankService;
 import com.xk.service.TestPaperService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 学生的Controller
@@ -36,15 +32,15 @@ public class StuentController {
     /**
      * 开始考试<br>
      *  学生请求考试api时候会先生成试卷<br>
-     *
+     * @param yearId
      * @return
      */
     @GetMapping("/start")
     // 权限格式为：模块:功能:操作
 //    @RequiresPermissions("qu:student:start")
     @Log(title = "申请开始考试", businessType = BusinessType.INSERT)
-    public Response<TestPaperVo> startTheExamination(){
-        return Response.success(testPaperService.startTheExamination());
+    public Response<TestPaperVo> startTheExamination(Long yearId){
+        return Response.success(testPaperService.startTheExamination(yearId));
     }
 
     /**
