@@ -252,4 +252,15 @@ public class SchoolController extends BaseController {
         return annuPrizeApplyService.submitApply(id)? Response.success("提交成功") : Response.error("提交失败");
     }
 
+    /**
+     * 申请修改成绩
+     * @param dto
+     * @return
+     */
+    @PutMapping("/requestCorrectionScore")
+    @Log(title = "申请修改成绩", businessType = BusinessType.INSERT)
+    public Response<?> createAnnuPrize(@Valid @RequestBody RequestCorrectionScoreDto dto) {
+        return annuPrizeApplyService.requestCorrectionScore(dto) ? Response.success("申请成功") : Response.error("申请失败");
+    }
+
 }

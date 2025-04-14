@@ -3,6 +3,7 @@ package com.xk.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -17,6 +18,7 @@ import com.xk.domain.dto.PageDTO;
 import com.xk.entity.*;
 import com.xk.enums.*;
 import com.xk.mapper.AnnuPrizeApplyMapper;
+import com.xk.pojo.MaterialDTO;
 import com.xk.pojo.RemarkDTO;
 import com.xk.pojo.dto.*;
 import com.xk.service.*;
@@ -1249,6 +1251,98 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         apply.setStatus(ApplyStatus.APPLIED.getCode());
         return  this.updateById(apply);
     }
+
+    @Override
+    public boolean requestCorrectionScore(RequestCorrectionScoreDto dto) {
+        // 1. 查询申请记录
+        AnnuPrizeApply apply = this.getById(dto.getApplyId());
+        if (ObjectUtil.isNull(apply)){
+            throw new ServiceException("该申请表不存在");
+        }
+
+        // 2. 权限校验（学生只能修改自己的申请）
+        if (!SecurityUtils.getUserId().equals(apply.getStudnetUserId())){
+            throw new ServiceException("当前申请表不属于你,无权操作他人申请表");
+        }
+
+        // 3. 状态校验（只有状态为2不允许修改(正在申请))
+        String status = apply.getIsUpdateGrade();
+        IsUpdateGradeStatus currentStatus = IsUpdateGradeStatus.fromCode(status);
+        if (currentStatus == IsUpdateGradeStatus.HAS_APPLICATION) {
+            throw new RuntimeException("当前状态不允许修改");
+        }
+
+        // 4. 构建当前申请材料
+        String material = buildMaterial(dto, apply);
+
+        // 5. 处理历史记录（如果是至少是第二次申请）
+        if (apply.getMaterial()!=null) {
+            moveCurrentMaterialToHistory(apply);
+        }
+
+        // 6. 更新当前申请
+        apply.setMaterial(material);
+        apply.setIsUpdateGrade("2"); // 标记为已申请
+
+        if(!this.updateById(apply)){
+            throw new ServiceException("更新申请表失败");
+        }
+
+        //7.辅导员自行根据申请内容去更新成绩
+        return true;
+    }
+
+    /**
+     * 构建成绩修改申请JSON
+     */
+    private String buildMaterial(RequestCorrectionScoreDto dto, AnnuPrizeApply apply) {
+        Map<String, Object> material = new LinkedHashMap<>(4);
+
+        // 计算序号逻辑
+        boolean isMaterialEmpty = StrUtil.isBlank(apply.getMaterial());
+        boolean isHistoryEmpty = StrUtil.isBlank(apply.getLevelUrl());
+        int sort;
+        if (isMaterialEmpty && isHistoryEmpty) {
+            sort = 1; // 首次申请
+        } else {
+            sort = apply.getCurrentMaterialDTO().getSort() + 1;
+        }
+
+        // 构建申请JSON
+        material.put("sort", sort);
+        material.put("explain", dto.getExplanation());
+        material.put("imgUrls", dto.getImgUrls());
+        material.put("teacherRemark", "");//初始化，审核时直接覆盖即可
+
+        return JSONUtil.toJsonStr(material);
+    }
+
+    /**
+     * 转移当前申请到历史记录
+     */
+    private void moveCurrentMaterialToHistory(AnnuPrizeApply apply) {
+        try {
+            // 1.获取现有历史记录
+            List<MaterialDTO> history = apply.getHistoryMaterialsDTO();
+
+            // 2.添加当前申请信息到历史记录（如果存在）
+            if (StrUtil.isNotBlank(apply.getMaterial())) {
+
+                //检查反序列化，避免脏数据
+                JSONUtil.parseObj(apply.getMaterial());
+
+                MaterialDTO current = JSONUtil.toBean(apply.getMaterial(), MaterialDTO.class);
+                history.add(current);
+            }
+
+            // 3.更新历史记录并清空当前
+            apply.setHistoryMaterialsDTO(history);
+            apply.setMaterial(null); // 清空当前申请
+        } catch (Exception e) {
+            throw new ServiceException("历史记录转换失败，请检查数据格式");
+        }
+    }
+
 
     /**
      * 根据成绩ID检查并返回对应的申请表对象<br>

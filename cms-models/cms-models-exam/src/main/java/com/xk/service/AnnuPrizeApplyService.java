@@ -4,10 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.domain.dto.PageDTO;
 import com.xk.entity.AnnuPrizeApply;
 import com.xk.enums.BaseGrades;
-import com.xk.pojo.dto.BatchAuditDto;
-import com.xk.pojo.dto.CountScoresImportDto;
-import com.xk.pojo.dto.ScoresImportDto;
-import com.xk.pojo.dto.StudentAnnuPrizeApplyDto;
+import com.xk.pojo.dto.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
@@ -95,5 +92,12 @@ public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
      * @return
      */
     boolean submitApply(Long id);
+
+    /**
+     * 申请修改成绩
+     * @param dto
+     * @return boolean
+     */
+    boolean requestCorrectionScore(RequestCorrectionScoreDto dto);
 }
 
