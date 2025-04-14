@@ -3,13 +3,16 @@ package com.xk.entity;
 
 import java.io.Serializable;
 import java.util.Date;
+import java.util.List;
 
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.annotation.*;
+import com.xk.pojo.MaterialDTO;
 import com.xk.pojo.RemarkDTO;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.compress.utils.Lists;
 
 /**
  * 奖学金申请表(AnnuPrizeApply)实体类
@@ -63,7 +66,7 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     private String isUpdateGrade;
 
    /**
-    * 修改备注(老师对学生的申请修改的备注)
+    * 修改备注(老师对学生的申请修改的备注)(已废弃)
     */
     private String updateRemark;
 
@@ -76,6 +79,18 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     * 成绩修改材料证明 URL存储示例: ["URL1","URL2"]
     */
     private String levelUrl;
+
+    /**
+     * 当前申请材料（JSON转换）
+     */
+    @TableField(exist = false)
+    private MaterialDTO materialDTO;
+
+    /**
+     * 历史申请记录（JSON转换）
+     */
+    @TableField(exist = false)
+    private List<MaterialDTO> levelHistory;
 
    /**
     * 项目状态 -2:学校  -1:学院拒绝    0:驳回(根据条件系统自动判断,不合格直接驳回,老师也可以手动添加为通过) 1:未申请 2:已申请(没有问题申请)  3:通过(也可以手动剔除为驳回) 4:学院审核 5:学校审核 6.申请成2功
@@ -148,6 +163,44 @@ public class AnnuPrizeApply extends BaseEntity implements Serializable {
     public void setRemarkDTO(RemarkDTO remarkDTO) {
         this.remarkDTO = remarkDTO;
         this.remark = JSONUtil.toJsonStr(remarkDTO);
+    }
+
+    /**
+     * 获取当前申请材料
+     */
+    public MaterialDTO getCurrentMaterialDTO() {
+        if (this.material != null && !this.material.isEmpty()) {
+            return JSONUtil.toBean(this.material, MaterialDTO.class);
+        }
+        return new MaterialDTO(); // 默认初始化
+    }
+
+    /**
+     * 设置当前申请材料
+     */
+    public void setCurrentMaterialDTO(MaterialDTO dto) {
+        if (dto != null) {
+            this.material = JSONUtil.toJsonStr(dto);
+        }
+    }
+
+    /**
+     * 获取历史申请记录
+     */
+    public List<MaterialDTO> getHistoryMaterialsDTO() {
+        if (this.levelUrl != null && !this.levelUrl.isEmpty()) {
+            return JSONUtil.toList(this.levelUrl, MaterialDTO.class);
+        }
+        return Lists.newArrayList();
+    }
+
+    /**
+     * 设置历史申请记录
+     */
+    public void setHistoryMaterialsDTO(List<MaterialDTO> list) {
+        if (list != null && !list.isEmpty()) {
+            this.levelUrl = JSONUtil.toJsonStr(list);
+        }
     }
 }
 
