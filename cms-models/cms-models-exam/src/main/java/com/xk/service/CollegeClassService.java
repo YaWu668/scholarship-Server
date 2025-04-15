@@ -280,6 +280,7 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @param nickName 名字搜索
      */
     void checkListUsersByNode(Long nodeId, NodeType nodeType, String userName, String nickName);
+
     /**
      * 修改节点年度人数<br>
      * 只能学院和管理员可以进行
