@@ -14,7 +14,9 @@ import com.cms.common.security.utils.SecurityUtils;
 import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.config.ExamNacosConfig;
 import com.xk.config.ScholarshipConfig;
+import com.xk.domain.dto.CorrectionScoreApprovalDto;
 import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.RequestCorrectionScoreDto;
 import com.xk.entity.*;
 import com.xk.enums.*;
 import com.xk.mapper.AnnuPrizeApplyMapper;
@@ -34,6 +36,8 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -1253,6 +1257,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
     }
 
     @Override
+    @Transactional
     public boolean requestCorrectionScore(RequestCorrectionScoreDto dto) {
         // 1. 查询申请记录
         AnnuPrizeApply apply = this.getById(dto.getApplyId());
@@ -1269,7 +1274,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         String status = apply.getIsUpdateGrade();
         IsUpdateGradeStatus currentStatus = IsUpdateGradeStatus.fromCode(status);
         if (currentStatus == IsUpdateGradeStatus.HAS_APPLICATION) {
-            throw new RuntimeException("当前状态不允许修改");
+            throw new ServiceException("当前状态不允许修改:" + currentStatus.getDescription());
         }
 
         // 4. 构建当前申请材料
@@ -1292,11 +1297,51 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         return true;
     }
 
+    @Override
+    @Transactional
+    public boolean CorrectionScoreApproval(CorrectionScoreApprovalDto dto) {
+        // 1. 获取申请记录
+        AnnuPrizeApply apply = this.getById(dto.getApplyId());
+        if (ObjectUtil.isNull(apply)) {
+            throw new ServiceException("申请表不存在");
+        }
+
+        // 2. 权限校验（只有教师角色可操作）
+        if (!collegeClassService.isNodeBelongsToTeacher(apply.getCollegeClassId())) {
+            throw new ServiceException("无审批权限");
+        }
+
+
+        // 3. 状态校验（必须处于有申请待审批状态）
+        if (!IsUpdateGradeStatus.HAS_APPLICATION.getCode().equals(apply.getIsUpdateGrade())) {
+            throw new ServiceException("当前状态不可审批:" + IsUpdateGradeStatus.fromCode(apply.getIsUpdateGrade()).getDescription());
+        }
+
+        // 4. 处理审批动作
+        CorrectionScoreApprovalAction action = CorrectionScoreApprovalAction.fromCode(dto.getAction());
+        MaterialDTO materialDTO = apply.getCurrentMaterialDTO();
+
+        // 5. 更新状态和备注
+        if (action == CorrectionScoreApprovalAction.PASS) {
+            apply.setIsUpdateGrade(IsUpdateGradeStatus.APPLICATION_SUCCESS.getCode());
+            materialDTO.setTeacherRemark(StrUtil.blankToDefault(dto.getRemark(), "审核通过"));
+        } else {
+            apply.setIsUpdateGrade(IsUpdateGradeStatus.APPLICATION_FAILED.getCode());
+            materialDTO.setTeacherRemark(StrUtil.blankToDefault(dto.getRemark(), "审核不通过"));
+        }
+
+        // 5. 更新申请材料备注
+        apply.setCurrentMaterialDTO(materialDTO);
+
+        // 6. 更新申请表
+        return this.updateById(apply);
+    }
+
     /**
      * 构建成绩修改申请JSON
      */
     private String buildMaterial(RequestCorrectionScoreDto dto, AnnuPrizeApply apply) {
-        Map<String, Object> material = new LinkedHashMap<>(4);
+        Map<String, Object> material = new LinkedHashMap<>(5);
 
         // 计算序号逻辑
         boolean isMaterialEmpty = StrUtil.isBlank(apply.getMaterial());
@@ -1308,11 +1353,16 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             sort = apply.getCurrentMaterialDTO().getSort() + 1;
         }
 
+        //获取当前日期
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        String formattedTime = LocalDateTime.now().format(formatter);
+
         // 构建申请JSON
         material.put("sort", sort);
         material.put("explain", dto.getExplanation());
         material.put("imgUrls", dto.getImgUrls());
         material.put("teacherRemark", "");//初始化，审核时直接覆盖即可
+        material.put("applyTime", formattedTime);
 
         return JSONUtil.toJsonStr(material);
     }

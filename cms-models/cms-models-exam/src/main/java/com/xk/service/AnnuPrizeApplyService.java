@@ -1,7 +1,9 @@
 package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.xk.domain.dto.CorrectionScoreApprovalDto;
 import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.RequestCorrectionScoreDto;
 import com.xk.entity.AnnuPrizeApply;
 import com.xk.enums.BaseGrades;
 import com.xk.pojo.dto.*;
@@ -99,5 +101,12 @@ public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
      * @return boolean
      */
     boolean requestCorrectionScore(RequestCorrectionScoreDto dto);
+
+    /**
+     * 审核修改成绩申请（只有教师角色可操作）
+     * @param dto
+     * @return boolean
+     */
+    boolean CorrectionScoreApproval(CorrectionScoreApprovalDto dto);
 }
 

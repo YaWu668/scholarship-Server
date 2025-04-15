@@ -1,12 +1,13 @@
 package com.xk.control;
 
-import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.web.controller.BaseController;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.core.web.page.TableDataInfo;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
+import com.xk.domain.dto.CorrectionScoreApprovalDto;
 import com.xk.domain.dto.PageDTO;
+import com.xk.domain.dto.RequestCorrectionScoreDto;
 import com.xk.domain.vo.TreeNodeUserVO;
 import com.xk.entity.AnnuHeadCount;
 import com.xk.entity.AnnuPrizeApply;
@@ -15,8 +16,6 @@ import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.*;
 import com.xk.pojo.vo.AnnuPrizeVo;
-import com.xk.pojo.vo.MajorRankVo;
-import com.xk.pojo.vo.YearlyNumberVo;
 import com.xk.service.AnnuPrizeApplyService;
 import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
@@ -261,6 +260,12 @@ public class SchoolController extends BaseController {
     @Log(title = "申请修改成绩", businessType = BusinessType.INSERT)
     public Response<?> createAnnuPrize(@Valid @RequestBody RequestCorrectionScoreDto dto) {
         return annuPrizeApplyService.requestCorrectionScore(dto) ? Response.success("申请成功") : Response.error("申请失败");
+    }
+
+    @PutMapping("/correctionScoreApproval")
+    @Log(title = "教师审批成绩修改", businessType = BusinessType.UPDATE)
+    public Response<?> teacherApproval(@Valid @RequestBody CorrectionScoreApprovalDto dto) {
+        return annuPrizeApplyService.CorrectionScoreApproval(dto) ? Response.success("审批操作完成") : Response.error("审批操作失败");
     }
 
 }
