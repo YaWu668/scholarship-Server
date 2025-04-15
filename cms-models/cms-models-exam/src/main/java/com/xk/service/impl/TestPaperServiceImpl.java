@@ -28,11 +28,14 @@ import com.xk.enums.TestPaperIsPassEnum;
 import com.xk.mapper.TestPaperMapper;
 import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
+import com.xk.utils.CalcUtil;
 import com.xk.utils.TaskContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -199,35 +202,70 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
             throw new ServiceException("答题卡为空", 400);
         }
 
-        // 计算单题得分
-        Long totalPoints = examNacosConfig.getTotalPoints();// 总分
-        Long passTotal = examNacosConfig.getPassTotal(); // 通过分数
-        Map<Long, Long> scorePersentage = examNacosConfig.getConfig(); // 题目类型分数占比
+//        // 计算单题得分
+//        Long totalPoints = examNacosConfig.getTotalPoints();// 总分
+//        Long passTotal = examNacosConfig.getPassTotal(); // 通过分数
+//        Map<Long, Long> scorePersentage = examNacosConfig.getConfig(); // 题目类型分数占比
+//        Map<Long, Long> typeNums = examNacosConfig.getTypeNums(); // 题目类型题数
+//        Map<Long, Double> typeSingleScoreMap = new HashMap<>(); // 每种类型题目的单题分数
+//        for (Map.Entry<Long, Long> entry : typeNums.entrySet()) {
+//            // 计算每种类型题目的单题分数：单题得分 = (试卷总分 * 题目类型分数占比) / 题目类型题数
+//            Double singleScore = (totalPoints * scorePersentage.get(entry.getKey()) / 100D) / entry.getValue();
+//            typeSingleScoreMap.put(entry.getKey(), singleScore);
+//        }
+//
+//        // 汇总答题卡得分
+//        Double finalScoreTotal = 0D;
+//        for (AnswerSheet answerSheet : answerSheets) {
+//            if (StrUtil.equals(answerSheet.getStudentAnswer(), answerSheet.getCorrect())) {
+//                finalScoreTotal += typeSingleScoreMap.get(answerSheet.getQuestionType());
+//            }
+//        }
+//
+//        // 更新试卷表
+//        // 是否合格 = 得分 >= 通过分数百分比 * 试卷总分
+//        boolean isPass = finalScoreTotal >= (passTotal * totalPoints / 100D);
+
+        // 获取配置参数
+        Long totalPoints = examNacosConfig.getTotalPoints(); // 总分
+        Long passTotal = examNacosConfig.getPassTotal(); // 通过分数百分比
+        Map<Long, Long> scorePercentage = examNacosConfig.getConfig(); // 题目类型分数占比
         Map<Long, Long> typeNums = examNacosConfig.getTypeNums(); // 题目类型题数
-        Map<Long, Double> typeSingleScoreMap = new HashMap<>(); // 每种类型题目的单题分数
+
+        // 计算每种类型题目的单题分数
+        Map<Long, BigDecimal> typeSingleScoreMap = new HashMap<>();
         for (Map.Entry<Long, Long> entry : typeNums.entrySet()) {
-            // 计算每种类型题目的单题分数：单题得分 = (试卷总分 * 题目类型分数占比) / 题目类型题数
-            Double singleScore = (totalPoints * scorePersentage.get(entry.getKey()) / 100D) / entry.getValue();
-            typeSingleScoreMap.put(entry.getKey(), singleScore);
+            Long questionType = entry.getKey();
+            Long typeNum = entry.getValue();
+            Long percentage = scorePercentage.get(questionType);
+            String expression = totalPoints + "*" + percentage + "%/" + typeNum;
+            BigDecimal singleScore = CalcUtil.evalRound(expression, 2);
+            typeSingleScoreMap.put(questionType, singleScore);
         }
 
         // 汇总答题卡得分
-        Double finalScoreTotal = 0D;
+        BigDecimal finalScoreTotal = BigDecimal.ZERO;
         for (AnswerSheet answerSheet : answerSheets) {
             if (StrUtil.equals(answerSheet.getStudentAnswer(), answerSheet.getCorrect())) {
-                finalScoreTotal += typeSingleScoreMap.get(answerSheet.getQuestionType());
+                BigDecimal score = typeSingleScoreMap.get(answerSheet.getQuestionType());
+                finalScoreTotal = finalScoreTotal.add(score);
             }
         }
+        // 总得分四舍五入保留两位小数
+        finalScoreTotal = finalScoreTotal.setScale(2, RoundingMode.HALF_UP);
 
-        // 更新试卷表
-        // 是否合格 = 得分 >= 通过分数百分比 * 试卷总分
-        boolean isPass = finalScoreTotal >= (passTotal * totalPoints / 100D);
-        testPaper.setTotalPoints(finalScoreTotal)
+        // 计算及格线（总分 * 通过百分比%）
+        String passExpression = passTotal + "%*" + totalPoints;
+        BigDecimal passScore = CalcUtil.evalRound(passExpression, 2);
+        boolean isPass = finalScoreTotal.compareTo(passScore) >= 0;
+
+        testPaper.setTotalPoints(finalScoreTotal.doubleValue())
                 .setIsPass(isPass ? TestPaperIsPassEnum.PASS.getValue() : TestPaperIsPassEnum.NOT_PASS.getValue())
                 .setEndSubmitTime(new Date())
                 .setCreateTime(null)
                 .setUpdateBy(TaskContext.isTaskContext() ? "定时任务" : null)
                 .setUpdateTime(null);
+
         this.updateById(testPaper);
     }
 

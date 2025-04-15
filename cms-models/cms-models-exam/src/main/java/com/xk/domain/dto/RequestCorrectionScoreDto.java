@@ -1,4 +1,4 @@
-package com.xk.pojo.dto;
+package com.xk.domain.dto;
 
 import lombok.Data;
 

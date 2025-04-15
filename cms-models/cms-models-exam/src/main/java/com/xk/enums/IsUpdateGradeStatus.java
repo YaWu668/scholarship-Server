@@ -12,7 +12,7 @@ import lombok.Getter;
 public enum IsUpdateGradeStatus {
     APPLICATION_FAILED("0", "申请失败"),//辅导员拒绝后2->0(可以重复申请)
     NOT_APPLIED("1", "没有申请"),//默认值
-    HAS_APPLICATION("2", "有申请"),//学生申请后1->2/0->2
+    HAS_APPLICATION("2", "已有申请"),//学生申请后1->2/0->2
     APPLICATION_SUCCESS("3", "申请成功");//辅导员通过后2->3
 
     private final String code;

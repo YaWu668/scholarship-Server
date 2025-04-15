@@ -1,7 +1,10 @@
 package com.xk.pojo;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.Data;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -25,4 +28,9 @@ public class MaterialDTO {
      * 老师备注
      */
     private String teacherRemark;
+
+    /**
+     * 申请时间
+     */
+    private String applyTime;
 }
