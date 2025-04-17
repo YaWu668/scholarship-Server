@@ -33,14 +33,14 @@ public class UpdateAnnuPrize {
      * 开始时间 (必须大于当前时间)
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    @NotBlank(message = "开始时间不能为空")
+    @NotNull(message = "开始时间不能为空")
     private Date startTime;
 
     /**
      * 结束时间(必须大于当前时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    @NotBlank(message = "结束时间不能为空")
+    @NotNull(message = "结束时间不能为空")
     private Date endTime;
 
 }
