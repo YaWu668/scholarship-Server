@@ -156,6 +156,10 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
         if (request.getStartTime().after(request.getEndTime())) {
             throw new ServiceException("开始时间不能大于结束时间");
         }
+        //设置新的评奖年度信息
+        annuPrize.setAnnuPrizeName(request.getAnnuPrizeName());
+        annuPrize.setStartTime(request.getStartTime());
+        annuPrize.setEndTime(request.getEndTime());
         //根据id进行修改
         return this.updateById(annuPrize);
     }
