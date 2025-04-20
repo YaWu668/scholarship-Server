@@ -12,18 +12,22 @@ import java.util.List;
  */
 @Data
 public class MaterialDTO {
+
     /**
      * 排序序号
      */
-    private Integer sort;
+    private Long sort;
+
     /**
      * 申请说明
      */
     private String explain;
+
     /**
      * 图片URL列表
      */
     private List<String> imgUrls;
+
     /**
      * 老师备注
      */

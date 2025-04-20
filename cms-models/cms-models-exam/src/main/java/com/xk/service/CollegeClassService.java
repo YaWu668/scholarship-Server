@@ -288,5 +288,13 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return
      */
     boolean updateNodeYearlyNumber( UpdateNodeYearlyNumber request);
+
+    /**
+     * 根据年度id和节点id导出评奖汇总信息
+     * @param response
+     * @param dto
+     * @return
+     */
+    void exportPrizeRanking(HttpServletResponse response, MajorRanDto dto);
 }
 

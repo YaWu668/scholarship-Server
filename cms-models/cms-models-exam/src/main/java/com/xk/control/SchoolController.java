@@ -6,6 +6,7 @@ import com.cms.common.core.web.page.TableDataInfo;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.dto.CorrectionScoreApprovalDto;
+import com.xk.domain.dto.DisciplinaryImportDto;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.dto.RequestCorrectionScoreDto;
 import com.xk.domain.vo.TreeNodeUserVO;
@@ -16,6 +17,7 @@ import com.xk.enums.NodeType;
 import com.xk.pojo.TreeNode;
 import com.xk.pojo.dto.*;
 import com.xk.pojo.vo.AnnuPrizeVo;
+import com.xk.service.AnnuPrizeApplyRankService;
 import com.xk.service.AnnuPrizeApplyService;
 import com.xk.service.AnnuPrizeService;
 import com.xk.service.CollegeClassService;
@@ -223,6 +225,31 @@ public class SchoolController extends BaseController {
     }
 
     /**
+     * 违纪记录批量导入
+     * @param file 文件
+     * @param annuPrizeId 评奖年度id
+     */
+    @PostMapping("/batchImportDisciplinary")
+    @Log(title = "违纪记录批量导入", businessType = BusinessType.OTHER)
+    public Response<?> batchImportDisciplinary(@Valid @RequestPart("file") MultipartFile file, @RequestParam Long annuPrizeId) {
+        // 权限校验和数据校验
+        List<DisciplinaryImportDto> dtoList = annuPrizeApplyService.checkDisciplinaryImport(file, annuPrizeId);
+        // 执行导入
+        return annuPrizeApplyService.batchImportDisciplinary(dtoList, annuPrizeId) ?
+                Response.success("导入成功") : Response.error("导入失败");
+    }
+
+    /**
+     * 获取违纪情况批量导入的模板
+     * @param response
+     */
+    @GetMapping("/getImportDisciplinaryTemplate")
+    @Log(title = "获取基础分数批量导入的模板", businessType = BusinessType.OTHER)
+    public Response<?> getImportDisciplinaryTemplate(HttpServletResponse response){
+        return annuPrizeApplyService.getImportDisciplinaryTemplate(response)? Response.success("获取成功") : Response.error("获取失败");
+    }
+
+    /**
      * 根据成表的id进行删除成绩(权限老师)
      */
     @DeleteMapping("/deleteScoreById")
@@ -262,10 +289,34 @@ public class SchoolController extends BaseController {
         return annuPrizeApplyService.requestCorrectionScore(dto) ? Response.success("申请成功") : Response.error("申请失败");
     }
 
+    /**
+     * 教师审批成绩修改
+     * @param dto
+     * @return
+     */
     @PutMapping("/correctionScoreApproval")
     @Log(title = "教师审批成绩修改", businessType = BusinessType.UPDATE)
     public Response<?> teacherApproval(@Valid @RequestBody CorrectionScoreApprovalDto dto) {
         return annuPrizeApplyService.CorrectionScoreApproval(dto) ? Response.success("审批操作完成") : Response.error("审批操作失败");
+    }
+
+    /**
+     * 导出单个专业节点的年度评奖排行exel
+     * @param nodeId 节点id
+     * @param yearlyId 年度id
+     * @param response
+     * @return
+     */
+    @GetMapping("/exportPrizeRanking")
+    public void exportPrizeRanking(@RequestParam Long nodeId, @RequestParam Long yearlyId, HttpServletResponse response) {
+
+        // 构建查询条件
+        MajorRanDto dto = new MajorRanDto();
+        dto.setNodeId(nodeId);
+        dto.setYearlyId(yearlyId);
+
+        // 调用Service层
+        collegeClassService.exportPrizeRanking(response,dto);
     }
 
 }

@@ -41,18 +41,22 @@ import com.xk.pojo.vo.ScoresVo;
 import com.xk.pojo.vo.YearlyNumberVo;
 import com.xk.service.*;
 import com.xk.utils.BeanCopyUtils;
+import com.xk.utils.ExcelExportUtils;
 import com.xk.utils.MyTreeUtil;
 import com.xk.entity.AnnuPrizeApplyRank;
 import com.xk.service.AnnuPrizeApplyRankService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.URLEncoder;
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -127,7 +131,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
     /**
      * 奖学金申请表
      */
-    private final AnnuPrizeApplyMapper annuPrizeApplyMapper;
+    private final AnnuPrizeApplyService annuPrizeApplyService;
     /**
      * 成绩表
      */
@@ -1352,7 +1356,7 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         Map<Long, SysUser> userMap = getUserRanking(list);
         //3.数据封装
         wrapAnnuPrizeApplyRank(list, scoreMap, userMap);
-//        dtoResult.setList(voList);
+
         return dtoResult;
     }
 
@@ -2522,5 +2526,140 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         headCount.setWinningTotal(String.valueOf(request.getWinningTotal()));
         return annuHeadCountService.updateById(headCount);
     }
+
+    // 静态字段（评奖信息导出用）
+    private static final LinkedHashMap<String, String> EXPORT_FIELDS = new LinkedHashMap<String, String>() {{
+        put("creditRank", "排名");
+        put("studnetUserId", "学号");
+        put("nickName", "姓名");
+        put("creditCredits", "学分绩");
+        put("englishLevelFour", "四级");
+        put("averageEnglishScore", "平均英语成绩");
+        put("physicalTestScores", "体测");
+        put("totalPoints", "学生手册");
+        put("moralEducationPoints", "德育分");
+        put("awardLevel", "获奖等级");
+    }};
+
+    @Override
+    public void exportPrizeRanking(HttpServletResponse response, MajorRanDto dto) {
+        try {
+            // 参数校验
+            validateParams(dto);
+
+            // 获取全量数据
+            List<AnnuPrizeApplyRank> data = fetchFullData(dto);
+
+            // 配置响应头
+            prepareResponse(response ,dto);
+
+            // 执行导出
+            ExcelExportUtils.export(
+                    data,
+                    EXPORT_FIELDS,
+                    "scoresList",
+                    response.getOutputStream()
+            );
+        } catch (Exception e) {
+            throw new ServiceException("导出失败: " + e.getMessage());
+        }
+    }
+
+    private void validateParams(MajorRanDto dto) {
+
+        // 检查当前评奖年度和节点是否为空
+        if (dto.getYearlyId() == null){
+            throw new ServiceException("年度不能为空");
+        }
+        if (dto.getNodeId() == null) {
+            throw new ServiceException("节点不能为空");
+        }
+
+        // 检查当前评奖年度是否存在
+        AnnuPrize annuPrize = annuPrizeService.getById(dto.getYearlyId());
+        if (annuPrize == null || annuPrize.getDelFlag().equals("1")) {
+            throw new ServiceException("当前评奖年度不存在或已删除");
+        }
+
+        // 检查节点是否存在
+        CollegeClass node = this.getById(dto.getNodeId());
+        if (node == null) {
+            throw new ServiceException("欲导出的节点不存在");
+        }
+
+        //检查节点类型是否为专业
+        if (NodeType.fromCode(node.getType()) != NodeType.MAJOR) {
+            throw new ServiceException("节点类型错误,只能导出专业节点的评奖汇总信息");
+        }
+    }
+
+    private List<AnnuPrizeApplyRank> fetchFullData(MajorRanDto dto) {
+        //获取全量信息
+        dto.setPageNo(1L);
+        dto.setPageSize(Long.MAX_VALUE);
+
+        //复用接口,查询该年度该节点评奖汇总信息
+        List<String> messages = new ArrayList<>();
+        List<AnnuPrizeApplyRank> list = this.getMajorRanking(dto).getList();
+
+        //逐个校验，检查该同学的该年度成绩记录列表是否为空
+        for(AnnuPrizeApplyRank rank : list){
+            if(rank.getScoresList() == null){
+                messages.add(String.format("学号为[%s]的[%s]的同学，该年度成绩记录列表为空!", rank.getUserName(), rank.getNickName()));
+            }
+        }
+        if (!messages.isEmpty()) {
+            throw new ServiceException("查询失败：\n" + String.join("\n", messages));
+        }else {
+            return list;
+        }
+    }
+
+    private void prepareResponse(HttpServletResponse response , MajorRanDto dto ) throws IOException {
+        // 获取专业信息
+        CollegeClass node = baseMapper.selectById(dto.getNodeId());
+        if (node == null) {
+            throw new RuntimeException("专业节点信息不存在，ID：" + dto.getNodeId());
+        }
+
+        // 获取年级信息
+        Long majorParentId = node.getParentId();
+        CollegeClass gradeNode = baseMapper.selectById(majorParentId);
+        if (gradeNode == null) {
+            throw new RuntimeException("父级年级信息不存在，ID：" + majorParentId);
+        }
+
+        // 获取学院信息
+        Long gradeNodeParentId = gradeNode.getParentId();
+        CollegeClass collegeNode = baseMapper.selectById(gradeNodeParentId);
+        if (collegeNode == null) {
+            throw new RuntimeException("父级学院信息不存在，ID：" + gradeNodeParentId);
+        }
+
+        // 获取年度信息
+        AnnuPrize yearly = annuPrizeService.getById(dto.getYearlyId());
+        if (yearly == null) {
+            throw new RuntimeException("年度信息不存在，ID：" + dto.getYearlyId());
+        }
+
+        //拼接文件名
+        String fileName = new StringBuilder()
+                .append(collegeNode.getCollegeName())
+                .append("-")
+                .append(gradeNode.getCollegeName())
+                .append("-")
+                .append(node.getCollegeName())
+                .append("-")
+                .append(yearly.getAnnuPrizeName())
+                .append("评奖汇总信息.xlsx")
+                .toString();
+
+        //设置响应头
+        String encodedFileName = URLEncoder.encode(fileName, "UTF-8");
+        response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+                "attachment; filename=\"" + encodedFileName + "\"");
+    }
+
 }
 

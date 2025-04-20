@@ -15,6 +15,7 @@ import com.cms.system.api.domain.pojo.SysUser;
 import com.xk.config.ExamNacosConfig;
 import com.xk.config.ScholarshipConfig;
 import com.xk.domain.dto.CorrectionScoreApprovalDto;
+import com.xk.domain.dto.DisciplinaryImportDto;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.dto.RequestCorrectionScoreDto;
 import com.xk.entity.*;
@@ -661,6 +662,184 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         return false;
     }
 
+
+    @Override
+    public List<DisciplinaryImportDto> checkDisciplinaryImport(MultipartFile file, Long annuPrizeId) {
+        // 读取并校验基础数据
+        List<DisciplinaryImportDto> dtoList = readDisciplinaryDto(file);
+
+        // 1. 学号去重校验
+        checkUserNameDuplicate(dtoList);
+
+        // 2. 校验用户是否存在
+        checkUserExistence(dtoList);
+
+        // 3. 校验评奖年度
+        AnnuPrize annuPrize = checkAnnuPrizeExist(annuPrizeId);
+
+        // 4. 校验是否均存在申请记录
+        checkApplyExist(dtoList, annuPrizeId , annuPrize);
+
+        return dtoList;
+    }
+
+    private List<DisciplinaryImportDto> readDisciplinaryDto(MultipartFile file) {
+        List<DisciplinaryImportDto> list = null;
+        try {
+            list = ExcelUtils.read(file, DisciplinaryImportDto.class);
+        }catch (Exception e) {
+            throw new ServiceException("exec解析失败");
+        }
+
+        if (CollUtil.isEmpty(list)) {
+            throw new ServiceException("导入数据不能为空");
+        }
+
+        List<String> errors = new ArrayList<>();
+
+        for (int i = 0; i < list.size(); i++) {
+            DisciplinaryImportDto dto = list.get(i);
+            List<String> rowErrors = new ArrayList<>();
+
+            if (dto.getUserId() == null) {
+                rowErrors.add("学号不能为空");
+            } else if (dto.getUserId() <= 0) {
+                rowErrors.add("学号必须为正整数");
+            }
+
+            if (StrUtil.isBlank(dto.getNickName())) {
+                rowErrors.add("姓名不能为空");
+            }
+
+            if (StrUtil.isBlank(dto.getDisciplinary())) {
+                rowErrors.add("违纪情况不能为空");
+            }
+
+            if (!rowErrors.isEmpty()) {
+                errors.add("第 " + (i+2) + " 行: " + String.join(", ", rowErrors));
+            }
+        }
+
+        if (!errors.isEmpty()) {
+            throw new ServiceException("数据校验失败:\n" + String.join("\n", errors));
+        }
+
+        return list;
+    }
+
+    private void checkUserNameDuplicate(List<DisciplinaryImportDto> list) {
+        Set<Long> seen = new HashSet<>();
+        List<String> duplicates = new ArrayList<>();
+
+        for (int i = 0; i < list.size(); i++) {
+            Long userId  = list.get(i).getUserId();
+            if (!seen.add(userId)) {
+                duplicates.add("第 " + (i+2) + " 行: 学号 " + userId  + " 重复");
+            }
+        }
+
+        if (!duplicates.isEmpty()) {
+            throw new ServiceException("数据重复:\n" + String.join("\n", duplicates));
+        }
+    }
+
+    private void checkUserExistence(List<DisciplinaryImportDto> list) {
+        List<Long> userIds = list.stream()
+                .map(DisciplinaryImportDto::getUserId)
+                .collect(Collectors.toList());
+
+        long dbCount = sysUserService.lambdaQuery()
+                .in(SysUser::getUserId,userIds )
+                .count();
+
+        if (dbCount != userIds.size()) {
+            Set<Long> existNames = sysUserService.lambdaQuery()
+                    .select(SysUser::getUserId)
+                    .in(SysUser::getUserId, userIds)
+                    .list()
+                    .stream()
+                    .map(SysUser::getUserId)
+                    .collect(Collectors.toSet());
+
+            List<String> notFound = list.stream()
+                    .filter(dto -> !existNames.contains(dto.getUserId()))
+                    .map(dto -> "学号: " + dto.getUserId())
+                    .collect(Collectors.toList());
+
+            throw new ServiceException("以下学号不存在:\n" + String.join("\n", notFound));
+        }
+    }
+
+   /**
+    * 校验导出学生是否都存在对应年度的奖学金申请表
+     * @param dtoList 导入数据列表
+     * @param annuPrizeId 评奖年度ID
+     * @param annuPrize 评奖年度对象（用于错误提示）
+    */
+    private void checkApplyExist(List<DisciplinaryImportDto> dtoList, Long annuPrizeId, AnnuPrize annuPrize) {
+        // 1. 收集所有学号
+        List<Long> userIds = dtoList.stream()
+                .map(DisciplinaryImportDto::getUserId)
+                .collect(Collectors.toList());
+
+        // 3. 查询存在的申请表记录
+        Set<Long> existUserIds = baseMapper.selectList(
+                        new LambdaQueryWrapper<AnnuPrizeApply>()
+                                .eq(AnnuPrizeApply::getAnnuPrizeId, annuPrizeId)
+                                .in(AnnuPrizeApply::getStudnetUserId, userIds)
+                ).stream()
+                .map(AnnuPrizeApply::getStudnetUserId)
+                .collect(Collectors.toSet());
+
+        // 4. 逐行校验
+        List<String> messages = new ArrayList<>();
+        int rowIndex = 2;
+        for (DisciplinaryImportDto dto : dtoList) {
+            final Long userId = dto.getUserId();
+
+            if (userId == null) {
+                messages.add(String.format("第%d行：学号[%s]不存在", rowIndex, userId));
+            } else if (!existUserIds.contains(userId)) {
+                messages.add(String.format("第%d行：学号[%s]未申请[%s]",
+                        rowIndex, userId, annuPrize.getAnnuPrizeName()));
+            }
+
+            rowIndex++;
+        }
+
+        if (!messages.isEmpty()) {
+            throw new ServiceException("校验失败：\n" + String.join("\n", messages));
+        }
+    }
+    
+    @Override
+    @Transactional
+    public boolean batchImportDisciplinary(List<DisciplinaryImportDto> dtoList, Long annuPrizeId) {
+        List<AnnuPrizeApply> updateList = new ArrayList<>();
+        for (DisciplinaryImportDto dto : dtoList) {
+            AnnuPrizeApply apply = this.lambdaQuery()
+                    .eq(AnnuPrizeApply::getAnnuPrizeId, annuPrizeId)
+                    .eq(AnnuPrizeApply::getStudnetUserId, dto.getUserId())
+                    .one();
+            if (apply != null) {
+                apply.setIsDisciplinary("Y");
+                apply.setDisciplinary(dto.getDisciplinary()); // 设置具体违纪情况
+                updateList.add(apply);
+            }
+        }
+        return this.updateBatchById(updateList);
+    }
+
+    @Override
+    public boolean getImportDisciplinaryTemplate(HttpServletResponse response) {
+        try {
+            ExcelUtils.write(response, "违纪情况批量导入", "模板", DisciplinaryImportDto.class, new  ArrayList<>());
+        } catch (IOException e) {
+            return false;
+        }
+        return true;
+    }
+
     @Override
     @Transactional
     public boolean batchImportScore(List<CountScoresImportDto> dtoList, Long annuPrizeId) {
@@ -1270,11 +1449,18 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
             throw new ServiceException("当前申请表不属于你,无权操作他人申请表");
         }
 
-        // 3. 状态校验（只有状态为2不允许修改(正在申请))
+        // 3. 状态校验
         String status = apply.getIsUpdateGrade();
         IsUpdateGradeStatus currentStatus = IsUpdateGradeStatus.fromCode(status);
+
+        //只有状态为2不允许修改(正在申请)
         if (currentStatus == IsUpdateGradeStatus.HAS_APPLICATION) {
-            throw new ServiceException("当前状态不允许修改:" + currentStatus.getDescription());
+            throw new ServiceException("当前已申请修改成绩，无法再次申请");
+        }
+
+        //只有状态0、1和3可以修改
+        if (currentStatus != IsUpdateGradeStatus.APPLICATION_SUCCESS && currentStatus != IsUpdateGradeStatus.APPLICATION_FAILED && currentStatus != IsUpdateGradeStatus.NOT_APPLIED) {
+            throw new ServiceException("非法的申请状态");
         }
 
         // 4. 构建当前申请材料
@@ -1346,9 +1532,9 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         // 计算序号逻辑
         boolean isMaterialEmpty = StrUtil.isBlank(apply.getMaterial());
         boolean isHistoryEmpty = StrUtil.isBlank(apply.getLevelUrl());
-        int sort;
+        long sort;
         if (isMaterialEmpty && isHistoryEmpty) {
-            sort = 1; // 首次申请
+            sort = 1L; // 首次申请
         } else {
             sort = apply.getCurrentMaterialDTO().getSort() + 1;
         }

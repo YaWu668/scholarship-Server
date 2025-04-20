@@ -2,6 +2,7 @@ package com.xk.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.xk.domain.dto.CorrectionScoreApprovalDto;
+import com.xk.domain.dto.DisciplinaryImportDto;
 import com.xk.domain.dto.PageDTO;
 import com.xk.domain.dto.RequestCorrectionScoreDto;
 import com.xk.entity.AnnuPrizeApply;
@@ -41,6 +42,30 @@ public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
      * @return
      */
     boolean getBatchImportScoreTemplate(HttpServletResponse response);
+
+    /**
+     * 违纪情况的批量导入前的校验
+     * @param file 文件
+     * @param annuPrizeId 评奖年度id
+     * @return
+     */
+    List<DisciplinaryImportDto> checkDisciplinaryImport(MultipartFile file, Long annuPrizeId);
+
+    /**
+     * 违纪情况的批量导入
+     * @param dtoList 导入的数据
+     * @param annuPrizeId 评奖年度id
+     * @return
+     */
+    boolean batchImportDisciplinary(List<DisciplinaryImportDto> dtoList, Long annuPrizeId);
+
+    /**
+     * 获取违纪情况批量导入模板
+     * @param response
+     * @return
+     */
+    boolean getImportDisciplinaryTemplate(HttpServletResponse response);
+
     /**
      * 根据评奖年度id导入课程成绩(会动态计算学分积)
      * @param dtoList 待导入的数据
