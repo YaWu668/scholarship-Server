@@ -2514,13 +2514,13 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         //1.判断节点是否存在并且只能是同级 专业节点
         AnnuHeadCount headCount = annuHeadCountService.getById(request.getAnnuHeadCountId());
         if(headCount == null ){
-            throw new RuntimeException("节点不存在");
+            throw new ServiceException("节点不存在");
         } else if (NodeType.fromCode(headCount.getCountType()) != NodeType.MAJOR) {
-            throw new RuntimeException("节点类型错误,只能修改专业节点的获奖总人数(人工设定名额)");
+            throw new ServiceException("节点类型错误,只能修改专业节点的获奖总人数(人工设定名额)");
         }
-        //3.再判断有没有当前节点权限(用学院的)
+        //3.再判断有没有当前节点权限(需 学院\管理员 权限)
         if(!this.isNodeBelongsToCollegeUser(headCount.getCollegeClassId())){
-            throw new RuntimeException("没有当前节点权限");
+            throw new ServiceException("没有当前节点权限");
         }
         //4
         headCount.setWinningTotal(String.valueOf(request.getWinningTotal()));

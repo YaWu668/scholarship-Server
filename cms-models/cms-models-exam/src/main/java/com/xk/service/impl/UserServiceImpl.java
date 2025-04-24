@@ -165,6 +165,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
         //3.准备返回数据,数据拷贝设置默认密码
         List<User> dataList = BeanCopyUtils.copyBeans(dtos, User.class);
+
+        // 手动覆盖 sex 字段的转换逻辑
+        for (int i = 0; i < dataList.size(); i++) {
+            User user = dataList.get(i);
+            importUserDto dto = dtos.get(i);
+            // 男 -> 0, 女 -> 1 (字符串)
+            user.setSex("男".equals(dto.getSex()) ? "0" : "1");
+        }
+
         String defaultPassword = getDefaultPassword();
         dataList.stream()
                 .forEach(e -> {
