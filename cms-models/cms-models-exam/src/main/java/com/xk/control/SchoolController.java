@@ -30,6 +30,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import javax.validation.constraints.Pattern;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 学校操作控制器,基本属于公共
@@ -263,7 +264,7 @@ public class SchoolController extends BaseController {
      */
     @GetMapping("/getAnnuPrizeApplyList")
     @Log(title = "根据年度id获取成绩列表(分页)", businessType = BusinessType.OTHER)
-    public Response<PageDTO<AnnuPrizeApply>> getAnnuPrizeApplyList(StudentAnnuPrizeApplyDto dto){
+    public Response<PageDTO<Map<String, Object>>> getAnnuPrizeApplyList(StudentAnnuPrizeApplyDto dto){
         return Response.success(annuPrizeApplyService.getAnnuPrizeApplyList(dto));
     }
 

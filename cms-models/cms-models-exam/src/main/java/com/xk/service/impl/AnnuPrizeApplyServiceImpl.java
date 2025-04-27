@@ -1,5 +1,6 @@
 package com.xk.service.impl;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -21,6 +22,7 @@ import com.xk.domain.dto.RequestCorrectionScoreDto;
 import com.xk.entity.*;
 import com.xk.enums.*;
 import com.xk.mapper.AnnuPrizeApplyMapper;
+import com.xk.mapper.ScoresMapper;
 import com.xk.pojo.MaterialDTO;
 import com.xk.pojo.RemarkDTO;
 import com.xk.pojo.dto.*;
@@ -90,6 +92,10 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
      * 学生手册配置类
      */
     private final ExamNacosConfig examNacosConfig;
+    /**
+     * 成绩表
+     */
+    private final ScoresMapper scoresMapper;
 
     @Override
     public boolean batchAudit(BatchAuditDto dto) {
@@ -1402,7 +1408,7 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
     }
 
     @Override
-    public PageDTO<AnnuPrizeApply> getAnnuPrizeApplyList(StudentAnnuPrizeApplyDto dto) {
+    public PageDTO<Map<String, Object>> getAnnuPrizeApplyList(StudentAnnuPrizeApplyDto dto) {
         //1.获取年份
         AnnuPrize annuPrize = annuPrizeService.getById(dto.getAnnuPrizeId());
         if(ObjectUtil.isNull(annuPrize)){
@@ -1416,7 +1422,31 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
                 .eq(AnnuPrizeApply::getAnnuPrizeId, dto.getAnnuPrizeId());
         Page<AnnuPrizeApply> page = dto.toMpPageDefaultSortByCreateTimeDesc();
         this.page(page, queryWrapper);
-        return PageDTO.of(page, AnnuPrizeApply.class);
+
+        List<AnnuPrizeApply> applyList = page.getRecords();
+
+        // 4 . 查询关联的成绩数据
+        Map<Long, List<Scores>> scoreMap;
+        if (CollUtil.isNotEmpty(applyList)) {
+            List<Long> applyIds = applyList.stream()
+                    .map(AnnuPrizeApply::getAnnuPrizeApplyId)
+                    .collect(Collectors.toList());
+
+            scoreMap = scoresMapper.selectList(
+                    new LambdaQueryWrapper<Scores>()
+                            .in(Scores::getAnnuPrizeApplyId, applyIds)
+            ).stream().collect(Collectors.groupingBy(Scores::getAnnuPrizeApplyId));
+        }else {
+            scoreMap = Collections.emptyMap();
+        }
+
+        // 5. 返回分页数据
+        return PageDTO.<Map<String, Object>, AnnuPrizeApply>of(page, apply -> {
+            Map<String, Object> map = new HashMap<>();
+            BeanUtil.copyProperties(apply, map);
+            map.put("scores", scoreMap.getOrDefault(apply.getAnnuPrizeApplyId(), Collections.emptyList()));
+            return map;
+        });
     }
 
     @Override

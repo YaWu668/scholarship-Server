@@ -34,10 +34,13 @@
 package com.xk.domain.dto;
 
 import com.alibaba.excel.annotation.ExcelProperty;
+import com.xk.utils.QuestionTypeConverter;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import javax.validation.constraints.NotNull;
 
 /**
  * 批量导入题库dto
@@ -51,7 +54,8 @@ import lombok.Setter;
 @NoArgsConstructor
 public class QuestionBankExcelDto {
     //题目类型: 示例1.单选题 2.多选题 3.判断题
-    @ExcelProperty(value = "题目类型: 示例1.单选题 2.多选题 3.判断题", index = 0)
+    //@ExcelProperty(value = "题目类型(单选题/多选题/判断题)", index = 0)
+    @ExcelProperty(value = "题目类型(单选题/多选题/判断题)", index = 0, converter = QuestionTypeConverter.class)
     private Long questionType;
     //题目内容
     @ExcelProperty(value = "题目内容", index = 1)

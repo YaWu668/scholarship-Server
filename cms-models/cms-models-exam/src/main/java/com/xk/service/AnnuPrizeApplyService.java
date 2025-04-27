@@ -13,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -111,7 +112,7 @@ public interface AnnuPrizeApplyService extends IService<AnnuPrizeApply> {
      * @param dto
      * @return
      */
-    PageDTO<AnnuPrizeApply> getAnnuPrizeApplyList(StudentAnnuPrizeApplyDto dto);
+    PageDTO<Map<String, Object>> getAnnuPrizeApplyList(StudentAnnuPrizeApplyDto dto);
 
     /**
      * 提交申请

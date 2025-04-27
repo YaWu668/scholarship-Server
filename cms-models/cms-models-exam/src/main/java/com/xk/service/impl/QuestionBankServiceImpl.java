@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONUtil;
+import com.alibaba.excel.exception.ExcelDataConvertException;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -84,7 +86,13 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
         List<QuestionBankExcelDto> questions;
         try {
             questions = ExcelUtils.read(file, QuestionBankExcelDto.class);
-        } catch (IOException e) {
+        } catch (ExcelDataConvertException e) {
+            String errorMsg = String.format("第%d行第%d列发现非法题型：'%s'，支持类型：单选题/多选题/判断题",
+                    e.getRowIndex() + 1,
+                    e.getColumnIndex() + 1,
+                    e.getCellData().getStringValue());
+            throw new ServiceException(errorMsg, 400);
+        }catch (IOException e) {
             throw new ServiceException("解析excel出错", 400);
         }
         if (CollUtil.isEmpty(questions)) {
@@ -98,6 +106,16 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
         checkQuestionCorrect(questions);
         // 保存新数据，如果有重复题目则不保存
         return saveNewQuestionBank(questions);
+    }
+
+    @Override
+    public boolean getImportQuestionBankTemplate(HttpServletResponse response) {
+        try {
+            ExcelUtils.write(response, "题库批量导入", "模板", QuestionBankExcelDto.class, new  ArrayList<>());
+        } catch (IOException e) {
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -137,22 +155,26 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
             QuestionBankExcelDto question = questions.get(i);
             List<String> rowMessages = new ArrayList<>();
             if (StrUtil.isBlank(question.getTextContext())) {
-                rowMessages.add("题目");
+                rowMessages.add("题目内容");
             }
-            if (QuestionTypeEnum.SINGLE.getValue() == question.getQuestionType()
-                    || QuestionTypeEnum.MULTIPLE.getValue() == question.getQuestionType()) {
-                if (StrUtil.isBlank(question.getOptionA())) {
-                    rowMessages.add("选项A");
+            if (question.getQuestionType() != null) {
+                if (QuestionTypeEnum.SINGLE.getValue() == question.getQuestionType()
+                        || QuestionTypeEnum.MULTIPLE.getValue() == question.getQuestionType()) {
+                    if (StrUtil.isBlank(question.getOptionA())) {
+                        rowMessages.add("选项A");
+                    }
+                    if (StrUtil.isBlank(question.getOptionB())) {
+                        rowMessages.add("选项B");
+                    }
+                    if (StrUtil.isBlank(question.getOptionC())) {
+                        rowMessages.add("选项C");
+                    }
+                    if (StrUtil.isBlank(question.getOptionD())) {
+                        rowMessages.add("选项D");
+                    }
                 }
-                if (StrUtil.isBlank(question.getOptionB())) {
-                    rowMessages.add("选项B");
-                }
-                if (StrUtil.isBlank(question.getOptionC())) {
-                    rowMessages.add("选项C");
-                }
-                if (StrUtil.isBlank(question.getOptionD())) {
-                    rowMessages.add("选项D");
-                }
+            }else {
+                rowMessages.add("题目类型");
             }
             if (StrUtil.isBlank(question.getCorrect())) {
                 rowMessages.add("答案");

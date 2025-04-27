@@ -7,15 +7,14 @@ import com.cms.common.core.web.controller.BaseController;
 import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
+import com.cms.file.config.MinioConfig;
 import com.cms.file.domain.SysFile;
 import com.cms.file.service.SysFileService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiImplicitParam;
 import io.swagger.annotations.ApiImplicitParams;
 import io.swagger.annotations.ApiOperation;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
@@ -55,14 +54,30 @@ public class SysFileController extends BaseController {
         return this.success(sysFile);
     }
 
+    // 查看图片(临时留着)
+    @ApiOperation(value = "查看图片", notes = "通过文件URL直接展示图片")
+    @GetMapping("/viewImage")
+    public void viewImage(
+            HttpServletResponse response,
+            @RequestParam String fileUrl  // 改为使用fileUrl参数
+    ) {
+        // 直接使用fileUrl构建文件对象
+        SysFile file = new SysFile();
+        file.setUrl(fileUrl);
+        sysFileService.viewImage(response, file);
+    }
+
     /**
      * 下载文件
      *
-     * @param file 文件对象
+     * @param fileUrl 文件路径
      */
     @ApiOperation(value = "下载文件", notes = "下载文件", httpMethod = "POST")
-    @PostMapping("/download")
-    public Response<?> download(HttpServletResponse response, @RequestBody SysFile file) {
-        return this.success(this.sysFileService.download(response, file));
+    @GetMapping("/download")
+    public void  download(HttpServletResponse response, @RequestParam String fileUrl) {
+        SysFile sysFile = new SysFile();
+        sysFile.setUrl(fileUrl);
+        sysFileService.download(response, sysFile);
+//        return this.success(this.sysFileService.download(response, file));
     }
 }

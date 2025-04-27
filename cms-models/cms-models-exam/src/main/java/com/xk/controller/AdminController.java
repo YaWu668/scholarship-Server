@@ -160,6 +160,16 @@ public class AdminController {
         return Response.success(questionBankService.importQuestionBank(file));
     }
 
+    /**
+     * 获取批量导入题库的模板
+     * @param response
+     */
+    @GetMapping("/getImportQuestionBankTemplate")
+    @Log(title = "获取批量导入题库的模板", businessType = BusinessType.OTHER)
+    public Response<?> getImportDisciplinaryTemplate(HttpServletResponse response){
+        return questionBankService.getImportQuestionBankTemplate(response)? Response.success("获取成功") : Response.error("获取失败");
+    }
+
 
     /**
      * 获取考试资格列表

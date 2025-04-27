@@ -8,6 +8,7 @@ import com.xk.domain.vo.QuestionBankVo;
 import com.xk.entity.QuestionBank;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.servlet.http.HttpServletResponse;
 import java.util.List;
 
 
@@ -34,6 +35,12 @@ public interface QuestionBankService extends IService<QuestionBank> {
      */
     String importQuestionBank(MultipartFile file);
 
+    /**
+     * 获取批量导入题库模板
+     * @param response
+     * @return
+     */
+    boolean getImportQuestionBankTemplate(HttpServletResponse response);
 
     /**
      * 获取练习题

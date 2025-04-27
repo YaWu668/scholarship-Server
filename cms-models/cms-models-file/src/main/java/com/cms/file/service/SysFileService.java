@@ -16,5 +16,8 @@ public interface SysFileService {
      */
     String uploadFile(MultipartFile file);
 
+
+    boolean viewImage(HttpServletResponse response, SysFile file);
+
     boolean download(HttpServletResponse response, SysFile file);
 }
