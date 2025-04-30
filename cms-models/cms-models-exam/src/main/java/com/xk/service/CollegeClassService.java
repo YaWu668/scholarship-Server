@@ -296,5 +296,13 @@ public interface CollegeClassService extends IService<CollegeClass> {
      * @return
      */
     void exportPrizeRanking(HttpServletResponse response, MajorRanDto dto);
+
+    /**
+     * 根据用户id和学院id解除学院管理员的绑定关系
+     * @param userId 用户id
+     * @param collegeClassId 学院id
+     * @return
+     */
+    boolean deleteInstitute(Long userId, Long collegeClassId);
 }
 

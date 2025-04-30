@@ -6,13 +6,13 @@ import com.alibaba.excel.exception.ExcelCommonException;
 import com.alibaba.excel.exception.ExcelDataConvertException;
 import com.alibaba.excel.metadata.GlobalConfiguration;
 import com.alibaba.excel.metadata.data.ReadCellData;
+import com.alibaba.excel.metadata.data.WriteCellData;
 import com.alibaba.excel.metadata.property.ExcelContentProperty;
 
 /**
- * @author lanke
- * @date 2025/4/26 下午4:36
- * @description:
+ * 题库表的题型转换器
  */
+
 public class QuestionTypeConverter implements Converter<Long>{
     @Override
     public Class<Long> supportJavaTypeKey() {
@@ -52,4 +52,22 @@ public class QuestionTypeConverter implements Converter<Long>{
 
         }
     }
+
+    @Override
+    public WriteCellData<?> convertToExcelData(Long value,
+                                               ExcelContentProperty contentProperty,
+                                               GlobalConfiguration globalConfiguration) {
+        switch (value.intValue()) {
+            case 1:
+                return new WriteCellData<>("单选题");
+            case 2:
+                return new WriteCellData<>("多选题");
+            case 3:
+                return new WriteCellData<>("判断题");
+            default:
+                throw new ExcelCommonException("不支持的题型编码：" + value);
+        }
+
+    }
+
 }

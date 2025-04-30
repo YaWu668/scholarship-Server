@@ -44,6 +44,12 @@ public interface AnnuPrizeService extends IService<AnnuPrize> {
      */
     boolean updateAnnuPrize( UpdateAnnuPrize request);
 
+    /**
+     * 根据id删除评奖年度
+     * @param annuPrizeId
+     * @return
+     */
+    boolean deleteAnnuPrize(Long annuPrizeId);
 
 }
 

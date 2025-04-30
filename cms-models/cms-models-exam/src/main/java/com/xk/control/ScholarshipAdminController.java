@@ -106,5 +106,28 @@ public class ScholarshipAdminController {
         return collegeClassService.updateNodeYearlyNumber(request) ? Response.success("修改成功") : Response.error("修改失败");
     }
 
+    /**
+     * 根据id删除评奖年度
+     * @param annuPrizeId
+     * @return
+     */
+    @Log(title = "根据id删除评奖年度", businessType = BusinessType.DELETE)
+    @DeleteMapping("/deleteAnnuPrize")
+    public Response deleteAnnuPrize(Long annuPrizeId) {
+        return annuPrizeService.deleteAnnuPrize(annuPrizeId) ? Response.success("删除成功") : Response.error("删除失败");
+    }
+
+    /**
+     * 根据用户id和学院id解除学院管理员的绑定关系
+     * @param userId 用户id
+     * @param collegeClassId 学院id
+     * @return
+     */
+    @DeleteMapping("/deleteInstitute")
+    @Log(title = "根据用户id和学院id解除学院管理员的绑定关系", businessType = BusinessType.DELETE)
+    public Response deleteInstitute(Long userId, Long collegeClassId) {
+        return collegeClassService.deleteInstitute(userId , collegeClassId) ? Response.success("解绑成功") : Response.error("解绑失败");
+    }
+
 
 }

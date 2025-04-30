@@ -6,6 +6,7 @@ import com.cms.common.swagger.annotation.EnableCustomSwagger2;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -14,6 +15,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @MapperScan("com.xk.mapper")
 @SpringBootApplication
 @EnableScheduling
+@EnableFeignClients(basePackages = {
+        "com.xk.client",
+        "com.cms.system.api"
+})
 @EnableAsync
 public class ExamApplication {
     public static void main(String[] args) {

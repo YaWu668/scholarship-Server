@@ -2565,6 +2565,39 @@ public class CollegeClassServiceImpl extends ServiceImpl<CollegeClassMapper, Col
         }
     }
 
+    @Override
+    @Transactional
+    public boolean deleteInstitute(Long userId, Long collegeClassId) {
+        //基础校验(不为空)
+        if (userId == null) {
+            throw new ServiceException("用户ID不能为空" , 400);
+        }
+        if (collegeClassId == null) {
+            throw new ServiceException("学院ID不能为空" ,  400);
+        }
+
+        //权限校验(仅管理员可操作)
+        if (!hasRole(SysRoleEnum.ADMIN)) {
+            throw new ServiceException("仅管理员拥有权限操作" , 400);
+        }
+
+        //判断当前绑定关系是否存在
+        InstituteClass instituteClass = instituteClassService.getOne(new LambdaQueryWrapper<InstituteClass>()
+                .eq(InstituteClass::getUserId, userId)
+                .eq(InstituteClass::getCollegeClassId, collegeClassId));
+
+        //删除绑定关系
+        if (instituteClass != null) {
+            //DELETE FROM t_institute_class WHERE user_id=? AND college_class_id=?
+            return instituteClassService.remove(new LambdaQueryWrapper<InstituteClass>()
+                    .eq(InstituteClass::getUserId, userId)
+                    .eq(InstituteClass::getCollegeClassId, collegeClassId));
+        }else{
+            throw new ServiceException("当前绑定关系不存在", 400);
+        }
+
+    }
+
     private void validateParams(MajorRanDto dto) {
 
         // 检查当前评奖年度和节点是否为空

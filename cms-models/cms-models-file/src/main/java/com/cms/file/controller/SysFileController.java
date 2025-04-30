@@ -69,7 +69,6 @@ public class SysFileController extends BaseController {
 
     /**
      * 下载文件
-     *
      * @param fileUrl 文件路径
      */
     @ApiOperation(value = "下载文件", notes = "下载文件", httpMethod = "POST")
@@ -80,4 +79,20 @@ public class SysFileController extends BaseController {
         sysFileService.download(response, sysFile);
 //        return this.success(this.sysFileService.download(response, file));
     }
+
+    /**
+     * 判断文件是否存在
+     * @param fileName
+     * @return
+     */
+    @ApiOperation(value = "判断文件是否存在", notes = "判断文件是否存在", httpMethod = "GET")
+    @GetMapping("/fileIsNull")
+    public Response fileIsNull(@RequestParam("fileName") String fileName) {
+        if (this.sysFileService.checkFileIsExist(fileName)){
+            return this.success("文件存在于桶内");
+        }else {
+            return this.error("文件不存在");
+        }
+    }
+
 }

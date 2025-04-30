@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
@@ -162,6 +163,23 @@ public class AnnuPrizeServiceImpl extends ServiceImpl<AnnuPrizeMapper, AnnuPrize
         annuPrize.setEndTime(request.getEndTime());
         //根据id进行修改
         return this.updateById(annuPrize);
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteAnnuPrize(Long annuPrizeId) {
+        //判断年度是否存在或已被删除
+        AnnuPrize annuPrize = this.getById(annuPrizeId);
+        if (annuPrize == null) {
+            throw new ServiceException("评奖年度不存在或已被删除",400);
+        }
+
+        //删除评奖年度(更新对应字段)
+        UpdateWrapper<AnnuPrize> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.eq("annu_prize_id", annuPrizeId)
+                .set("del_flag", "1");
+
+        return this.update(updateWrapper);
     }
 
     private static void toAnnuPrizeForUpdateAnnuPrize(UpdateAnnuPrize request, AnnuPrize annuPrize) {

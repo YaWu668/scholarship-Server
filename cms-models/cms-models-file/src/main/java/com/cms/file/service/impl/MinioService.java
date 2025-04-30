@@ -268,6 +268,30 @@ public class MinioService implements SysFileService {
 //        return false;
     }
 
+    @Override
+    public boolean checkFileIsExist(String objectName) {
+        if (StringUtils.isEmpty(objectName)) {
+            return false;
+        }
+        String prefix = "/cms-file";
+        if (objectName.startsWith(prefix)) {
+            objectName = objectName.substring(prefix.length());
+        }
+
+        try {
+            minioClient.statObject(
+                    StatObjectArgs.builder()
+                            .bucket(this.minioConfig.getFileBucketName())
+                            .object(objectName)
+                            .build()
+            );
+            return true;
+        }  catch (Exception e) {
+//            throw new ServiceException("检查文件是否存在异常:" + e.getMessage());
+            return  false;
+        }
+    }
+
     private String getContentTypeByExtension(String extension) {
         switch (extension) {
             case "jpg":

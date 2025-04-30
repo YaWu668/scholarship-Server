@@ -16,8 +16,24 @@ public interface SysFileService {
      */
     String uploadFile(MultipartFile file);
 
-
+    /**
+     * 预览图片
+     * @param file
+     * @return
+     */
     boolean viewImage(HttpServletResponse response, SysFile file);
 
+    /**
+     * 文件下载接口
+     * @param file 文件信息
+     * @return boolean
+     */
     boolean download(HttpServletResponse response, SysFile file);
+
+    /**
+     * 判断文件是否在桶内
+     * @param fileId 文件地址
+     * @return boolean
+     */
+    boolean checkFileIsExist(String fileId);
 }

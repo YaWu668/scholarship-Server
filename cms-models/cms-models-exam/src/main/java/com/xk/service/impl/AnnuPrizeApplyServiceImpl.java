@@ -11,8 +11,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
+import com.cms.common.core.web.domain.Response;
 import com.cms.common.security.utils.SecurityUtils;
 import com.cms.system.api.domain.pojo.SysUser;
+import com.xk.client.FileClient;
 import com.xk.config.ExamNacosConfig;
 import com.xk.config.ScholarshipConfig;
 import com.xk.domain.dto.CorrectionScoreApprovalDto;
@@ -96,6 +98,11 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
      * 成绩表
      */
     private final ScoresMapper scoresMapper;
+
+    /*
+     * 文件微服务调用
+     * */
+    private final FileClient fileClient;
 
     @Override
     public boolean batchAudit(BatchAuditDto dto) {
@@ -1491,6 +1498,14 @@ public class AnnuPrizeApplyServiceImpl extends ServiceImpl<AnnuPrizeApplyMapper,
         //只有状态0、1和3可以修改
         if (currentStatus != IsUpdateGradeStatus.APPLICATION_SUCCESS && currentStatus != IsUpdateGradeStatus.APPLICATION_FAILED && currentStatus != IsUpdateGradeStatus.NOT_APPLIED) {
             throw new ServiceException("非法的申请状态");
+        }
+
+        //检查提交的申请材料是否存在(微服务调用)
+        for (String imgUrl : dto.getImgUrls()) {
+            Response isNull = fileClient.fileIsNull(imgUrl);
+            if (isNull.getCode() != 200){
+                throw new ServiceException("申请材料中存在图片未成功上传，请检查");
+            }
         }
 
         // 4. 构建当前申请材料

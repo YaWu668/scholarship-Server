@@ -30,10 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -110,12 +107,32 @@ public class QuestionBankServiceImpl extends ServiceImpl<QuestionBankMapper, Que
 
     @Override
     public boolean getImportQuestionBankTemplate(HttpServletResponse response) {
+        //构造示例数据
+        List<QuestionBankExcelDto> data = new ArrayList<>();
+
+        data.addAll(Arrays.asList(
+                new QuestionBankExcelDto(1L,
+                        "学生入学时，因故不能按期入学，应在几周内向学校请假？",
+                        "1周", "2周", "3周", "4周", "B"),
+
+                new QuestionBankExcelDto(2L,
+                        "高等教育的任务包括哪些？",
+                        "培养高级专门人才", "发展科学技术文化", "增加财政收入", "促进社会主义现代化", "ABD"),
+
+                new QuestionBankExcelDto(3L,
+                        "学生因违反校规校纪受到处分，处分档案会在学生毕业时自动销毁",
+                        null, null, null, null, "错")
+        ));
+
         try {
-            ExcelUtils.write(response, "题库批量导入", "模板", QuestionBankExcelDto.class, new  ArrayList<>());
+
+            ExcelUtils.write(response, "题库批量导入模板", "模板及示例数据",
+                    QuestionBankExcelDto.class, data);
+
+            return true;
         } catch (IOException e) {
             return false;
         }
-        return true;
     }
 
     /**
