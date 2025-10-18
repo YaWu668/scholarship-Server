@@ -4,9 +4,13 @@ import com.cms.common.core.web.domain.Response;
 import com.cms.common.log.annotation.Log;
 import com.cms.common.log.enums.BusinessType;
 import com.xk.domain.dto.AnswerSheetDto;
+import com.xk.domain.dto.PageDTO;
 import com.xk.domain.dto.TestPaperDto;
+import com.xk.domain.query.PageQuery;
 import com.xk.domain.vo.PracticeVO;
 import com.xk.domain.vo.TestPaperVo;
+import com.xk.domain.vo.YearTypeVo;
+import com.xk.service.ExamEligibilityService;
 import com.xk.service.QuestionBankService;
 import com.xk.service.TestPaperService;
 import lombok.RequiredArgsConstructor;
@@ -28,11 +32,16 @@ public class StuentController {
 
     private final QuestionBankService questionBankService;
 
+    /**
+     * 考试资格
+     */
+    private final ExamEligibilityService examEligibilityService;
+
 
     /**
-     * 开始考试<br>
+     * 根据传入年度id,进行开始考试<br>
      *  学生请求考试api时候会先生成试卷<br>
-     * @param yearId
+     *
      * @return
      */
     @GetMapping("/start")
@@ -40,7 +49,10 @@ public class StuentController {
 //    @RequiresPermissions("qu:student:start")
     @Log(title = "申请开始考试", businessType = BusinessType.INSERT)
     public Response<TestPaperVo> startTheExamination(Long yearId){
-        return Response.success(testPaperService.startTheExamination(yearId));
+        if (yearId == null) {
+            return Response.error("请选择年度");
+        }
+        return Response.success(testPaperService.startTheExamination( yearId));
     }
 
     /**
@@ -77,4 +89,14 @@ public class StuentController {
         return Response.success(questionBankService.getPractice());
     }
 
+
+    /**
+     * 获取学生自己的年度列表
+     */
+//    @Log(title = "获取考试资格列表", businessType = BusinessType.OTHER)
+    @GetMapping("/getStudenYearType")
+    public Response<PageDTO<YearTypeVo>> queryYear(PageQuery pageQuery) {
+        return Response.success(examEligibilityService.getMyExamEligibilityList(pageQuery));
+//        return Response.success(null);
+    }
 }

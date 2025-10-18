@@ -98,56 +98,75 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
     @Override
     @Transactional
     public TestPaperVo startTheExamination(Long yearId) {
-//        // 1.获取用户的考试资格的年度id
-//        List<Long> userYearTypeId = getUserYearTypeId(); //为null和元素为0则抛出异常
-//        //2.根据用户当前的年度id,当前时间在合法考试时间
-//        Long yearId = checkUserYearListIdExamTime(userYearTypeId);
-//        //3.判断当前年度id是否已经考试过
-//        if (!checkUserYearListIdExamTime(yearId)) {
-//            YearType byId = yearTypeService.getById(yearId);
-//            throw new ServiceException("当前年度:" + byId.getYearTypeName() + "已经考试过,请选择其他年度考试",400);
-//        }
-
-        //1.获取用户的考试资格的年度id
-        List<Long> userYearTypeId = getUserYearTypeId(); //为null和元素为0则抛出异常
-
-        //2.校验年度条件
-        checkExamCondition(yearId, userYearTypeId);
-
-        //3.根据配置信息,生成试卷,并且返回试卷信息
+        // 1.获取用户的考试资格的年度id
+        List<ExamEligibility> userYearTypeList = getUserYearTypeId(); //为null和元素为0则抛出异常
+        //2.验证用户是否具备指定年度的考试资格以及当前时间是否在考试时间范围内。
+        validateExamQualificationAndTime(userYearTypeList, yearId);
+        //3.判断当前年度id是否已经考试过
+        if (!checkUserYearListIdExamTime(yearId)) {
+            YearType byId = yearTypeService.getById(yearId);
+            throw new ServiceException("当前年度:" + byId.getYearTypeName() + "已经考试过,请选择其他年度考试",400);
+        }
+        //4.根据配置信息,生成试卷,并且返回试卷信息
         return generateTestPaper(yearId);
     }
 
-    private void checkExamCondition(Long yearId, List<Long> userYearTypeId) {
-        if (yearId == null) {
-            throw new ServiceException("请选择考试年度", 400);
+    /**
+     * 判断传入年度id,当前用户是否拥有该年度的考试资格和判断传入年度id,当前时间是否在考试时间内
+     * @param userYearTypeList 当前用户拥有的考试资格
+     * @param yearId 传入年度id
+     */
+    private void  validateExamQualificationAndTime(List<ExamEligibility> userYearTypeList, Long yearId) {
+        //1.获取当前时间
+        Long currentTime = System.currentTimeMillis();
+        List<Long> userYearTypeIds=userYearTypeList.stream().map(ExamEligibility::getYearTypeId).distinct().distinct().collect(Collectors.toList());
+        //2,判断传入年度id,当前用户是否拥有 userYearTypeId是用户拥有的年度id,yearId是传入的id,进行比较是否正常
+        if(userYearTypeIds == null || userYearTypeIds.size() == 0){
+            throw new ServiceException("当前用户没有任何考试资格",400);
         }
-
-        if (!userYearTypeId.contains(yearId)) {
-            throw new ServiceException("您无权参加该年度考试", 403);
+        if (!userYearTypeIds.contains(yearId)){
+            throw new ServiceException("用户不具有该年度的考试资格", 400);
         }
-
-        // 获取年度配置
+        //3.判断当前时间是否在考试时间内
         YearType yearType = yearTypeService.getById(yearId);
-        if (yearType == null) {
-            throw new ServiceException("无效的考试年度配置", 400);
+        if (yearType == null ){
+            throw new ServiceException("年度Id:"+yearId+"不存在;\n但是用户存在年度id的考试资格,当前你的考试资格为脏数据",400);
         }
-
-        //年度逻辑存在性检查
-        if (yearType.getDelFlag().equals("1")) {
-            throw new ServiceException(yearType.getYearTypeName() + "该年度已经删除", 400);
-        }
-
-        // 时间有效性检查
-        if (!yearType.isCurrentTimeWithinRange()) {
-            throw new ServiceException("当前年度:" +yearType.getYearTypeName() + "不在可考时间段内", 400);
-        }
-
-        // 是否已考过检查
-        if (!hasTakenExam(yearId)) {
-            throw new ServiceException("当前年度:" + yearType.getYearTypeName() + "已经考试过,请选择其他年度考试", 400);
+        if(!isExamTime(yearType,currentTime)){
+            throw new ServiceException("当前时间不在考试时间内",400);
         }
     }
+
+//    private void checkExamCondition(Long yearId, List<Long> userYearTypeId) {
+//        if (yearId == null) {
+//            throw new ServiceException("请选择考试年度", 400);
+//        }
+//
+//        if (!userYearTypeId.contains(yearId)) {
+//            throw new ServiceException("您无权参加该年度考试", 403);
+//        }
+//
+//        // 获取年度配置
+//        YearType yearType = yearTypeService.getById(yearId);
+//        if (yearType == null) {
+//            throw new ServiceException("无效的考试年度配置", 400);
+//        }
+//
+//        //年度逻辑存在性检查
+//        if (yearType.getDelFlag().equals("1")) {
+//            throw new ServiceException(yearType.getYearTypeName() + "该年度已经删除", 400);
+//        }
+//
+//        // 时间有效性检查
+//        if (!yearType.isCurrentTimeWithinRange()) {
+//            throw new ServiceException("当前年度:" +yearType.getYearTypeName() + "不在可考时间段内", 400);
+//        }
+//
+//        // 是否已考过检查
+//        if (!hasTakenExam(yearId)) {
+//            throw new ServiceException("当前年度:" + yearType.getYearTypeName() + "已经考试过,请选择其他年度考试", 400);
+//        }
+//    }
 
     @Override
     @Transactional
@@ -892,6 +911,22 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
                 .setCreateBy(null);
     }
 
+    /**
+     *  判断传入的年度ip是否考试过
+     * @param yearId 年度id
+     * @return 考试过返回true,未考试过返回false
+     */
+    private boolean checkUserYearListIdExamTime(Long yearId) {
+        LambdaQueryWrapper<TestPaper> queryWrapper = new LambdaQueryWrapper<TestPaper>()
+                .eq(TestPaper::getUserId, SecurityUtils.getUserId())
+                .eq(TestPaper::getYearTypeId, yearId);
+        TestPaper one = this.getOne(queryWrapper);
+        if (one!= null) {
+            return false;
+        }
+        return true;
+    }
+
 
     /**
      * 根据用户当前的年度id,当前时间在合法考试时间<br>
@@ -945,15 +980,15 @@ public class TestPaperServiceImpl extends ServiceImpl<TestPaperMapper, TestPaper
 
     /**
      * 获取当前用户的考试资格的年度id
-     * @return 当前用户的考试资格的年度id集合
+     * @return 当前用户的考试资格的年度资格集合
      */
-    private List<Long> getUserYearTypeId() {
+    private List<ExamEligibility> getUserYearTypeId() {
         Long userId = SecurityUtils.getUserId();
         List<ExamEligibility> list = examEligibilityService.list(new LambdaQueryWrapper<ExamEligibility>().eq(ExamEligibility::getUserId, userId));
         if (list.isEmpty()) {
             throw new ServiceException("当前用户没有资格进行考试");
         }
-        return list.stream().map(ExamEligibility::getYearTypeId).distinct().collect(Collectors.toList());
+        return list;
     }
 }
 

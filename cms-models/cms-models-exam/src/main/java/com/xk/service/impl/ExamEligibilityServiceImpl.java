@@ -1,6 +1,7 @@
 package com.xk.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -9,13 +10,16 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.common.core.exception.ServiceException;
 import com.cms.common.core.utils.ExcelUtils;
 import com.cms.common.core.web.domain.Response;
+import com.cms.common.security.utils.SecurityUtils;
 import com.cms.system.api.domain.pojo.SysRole;
 import com.cms.system.api.domain.pojo.SysUserRole;
 import com.xk.domain.dto.AddExamEligibilityDto;
 import com.xk.domain.dto.ExamEligibilityDto;
 import com.xk.domain.dto.ExamEligibilityExcelDto;
 import com.xk.domain.dto.PageDTO;
+import com.xk.domain.query.PageQuery;
 import com.xk.domain.vo.ExamEligibilityVo;
+import com.xk.domain.vo.YearTypeVo;
 import com.xk.entity.ExamEligibility;
 import com.xk.entity.StructurePersonnelImportDTO;
 import com.xk.entity.User;
@@ -182,6 +186,37 @@ public class ExamEligibilityServiceImpl extends ServiceImpl<ExamEligibilityMappe
         }
         return true;
     }
+
+
+    @Override
+    public PageDTO<YearTypeVo> getMyExamEligibilityList(PageQuery pageQuery) {
+        //1.获取自己的ID
+        Long userId = SecurityUtils.getUserId();
+        //2.获取自己的考试资格
+        List<ExamEligibility> ExamEligibilityList = this.lambdaQuery()
+                .eq(ExamEligibility::getUserId, userId)
+                .list();
+        //转为年度id
+        List<Long> yearTypeIds = ExamEligibilityList.stream()
+                .map(e -> e.getYearTypeId())
+                .distinct()
+                .collect(Collectors.toList());
+        //3.启动分页查看年度列表
+        Page<YearType> page = pageQuery.toMpPageDefaultSortByCreateTimeDesc();
+        LambdaQueryWrapper<YearType> queryWrapper = new LambdaQueryWrapper<YearType>()
+                .in(YearType::getYearTypeId, yearTypeIds);
+        yearTypeService.page(page, queryWrapper);
+        //4.返回结果
+        return PageDTO.of(page,e->{
+            YearTypeVo yearTypeVo = BeanCopyUtils.copyBean(e, YearTypeVo.class);
+            yearTypeVo.setBeginTime(DateUtil.formatDateTime(e.getBeginTime()))
+                    .setEndTime(DateUtil.formatDateTime(e.getEndTime()))
+                    .setCreateTime(DateUtil.formatDateTime(e.getCreateTime()))
+                    .setUpdateTime(DateUtil.formatDateTime(e.getUpdateTime()));
+            return yearTypeVo;
+        });
+    }
+
 
     /**
      * 校验学生学号与姓名是否匹配

@@ -5,7 +5,9 @@ import com.cms.common.core.web.domain.Response;
 import com.xk.domain.dto.AddExamEligibilityDto;
 import com.xk.domain.dto.ExamEligibilityDto;
 import com.xk.domain.dto.PageDTO;
+import com.xk.domain.query.PageQuery;
 import com.xk.domain.vo.ExamEligibilityVo;
+import com.xk.domain.vo.YearTypeVo;
 import com.xk.entity.ExamEligibility;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -58,5 +60,13 @@ public interface ExamEligibilityService extends IService<ExamEligibility> {
      * @return
      */
     boolean getExamEligibilityTemplate(HttpServletResponse response);
+
+
+    /**
+     * 获取自己的考试资格列表
+     * @param pageQuery
+     * @return
+     */
+    PageDTO<YearTypeVo> getMyExamEligibilityList(PageQuery pageQuery);
 }
 
