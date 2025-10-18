@@ -9,21 +9,21 @@ spring:
     name: cms-exam
   profiles:
     # 环境配置
-    active: qutest
+    active: quA
   cloud:
     nacos:
       # 服务注册、配置拉取地址
-      server-addr: 172.20.0.7:8848
+      server-addr: 172.17.0.7:8848
 #      server-addr: 192.168.137.220:8848
       #  服务发现中心
       discovery:
-        namespace: qutest
+        namespace: quA
         group: cms-project
         username: stuentDev
         password: QuJi@21612002.
        # 配置中心
       config:
-        namespace: qutest
+        namespace: quA
         group: cms-project
         # 配置文件格式
         file-extension: yml
@@ -31,9 +31,9 @@ spring:
         password: QuJi@21612002.
         # 共享配置
         shared-configs:
-          - data-id: applicationExam-qutest.yml
+          - data-id: applicationExam-quA.yml
             group: cms-project
-            namespace: qutest
+            namespace: quA
 
 
 
